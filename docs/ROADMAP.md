@@ -6,7 +6,7 @@ code exists.
 
 | # | Milestone | Done when | State |
 |---|-----------|-----------|-------|
-| 0 | Scaffold + device probe | CI green, probe reports adapter and limits, Pages deploy live | **done** (deploy pending) |
+| 0 | Scaffold + device probe | CI green, probe reports adapter and limits, Pages deploy live | **done** |
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | next |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | planned |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | planned |

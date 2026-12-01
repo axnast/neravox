@@ -8,10 +8,12 @@ no server, nothing uploaded.
 [![CI](https://github.com/axnast/neravox/actions/workflows/ci.yml/badge.svg)](https://github.com/axnast/neravox/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Status: milestone 0 of 6.** Scaffold, device probe and CI are in place; the
-> Pages workflow is written and waiting for a repository to deploy from. Nothing
-> optimizes anything yet. Progress lives in [docs/ROADMAP.md](docs/ROADMAP.md); what
-> gets built next is gated in [docs/gates](docs/gates).
+**Live:** <https://axnast.github.io/neravox/>
+
+> **Status: milestone 0 of 6.** Scaffold, device probe, CI and the Pages deploy
+> are live. Nothing optimizes anything yet. Progress lives in
+> [docs/ROADMAP.md](docs/ROADMAP.md); what gets built next is gated in
+> [docs/gates](docs/gates).
 
 ## What it will do
 
@@ -63,7 +65,7 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 
 | # | Milestone | State |
 |---|-----------|-------|
-| 0 | Scaffold, device probe, CI, Pages | **done** — Pages deploy pending |
+| 0 | Scaffold, device probe, CI, Pages | **done** — [live](https://axnast.github.io/neravox/) |
 | 1 | 2D CPU reference SIMP, matched to a literal port | next |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | planned |
 | 3 | WebGPU K·u and PCG, parity with CPU | planned |

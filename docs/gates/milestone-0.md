@@ -1,6 +1,6 @@
 # Milestone 0 gates: scaffold, device probe, continuous integration
 
-**Status: PASSED** except G0.7 (registered 2026-12-01, closed 2026-12-01)
+**Status: PASSED** (registered 2026-12-01, closed 2026-12-01)
 
 The scaffold is not shipped code, but it is what every later number rests on: the
 build, the CI, and the device report that stamps a benchmark. These gates make sure
@@ -31,7 +31,7 @@ Recorded 2026-12-01 on the development machine.
 | G0.4 | pass | a record with a bad timestamp, a missing adapter and a missing binding size was rejected with all three problems named, exit code 1, and nothing written |
 | G0.5 | pass | `bench/results/2026-12-01T08-56-43-651Z-device.json`: `amd · rdna-2`, `isFallbackAdapter: false`, 2.00 GiB binding, 14 limits, capacity ≈ 563³, compute round-trip OK |
 | G0.6 | pass | `describeProbeFailure` unit-tested for all three codes; the failure UI was rendered for real with `?nogpu` and screenshotted — it names the reason, names Chrome/Edge, and leaves no unhandled rejection |
-| G0.7 | **pending** | workflows added; needs the repository to exist with Pages set to "GitHub Actions" |
+| G0.7 | pass | <https://axnast.github.io/neravox/> returns 200; the hashed JS and CSS assets return 200 with the right content types |
 | G0.8 | pass | every README link resolves inside the repo; no milestone is marked done without a gate file |
 
 Two findings from the probe that change design assumptions:
@@ -44,10 +44,17 @@ Two findings from the probe that change design assumptions:
   field fits in one binding. A solve needs four or five such fields, so the number
   shown on the page is deliberately labelled a ceiling.
 
-G0.7 is the only open item and it is a deployment action, not code: create the
-repository, enable GitHub Pages with "GitHub Actions" as the source, and the next
-push to `main` closes it. It is listed rather than quietly marked done because a
-Pages site that has never been visited is not a deploy.
+G0.7 took two attempts. The first Deploy run failed at `actions/configure-pages`
+because the repository had never had Pages enabled, and the workflow assumed it had
+been. Pages was enabled on the repository, and the workflow now passes
+`enablement: true` so a fresh clone of this repo can deploy itself without a manual
+settings step. That is recorded rather than hidden: the gate exists to catch exactly
+this class of "works on my machine" assumption.
+
+The badge and the Pages URL both point at `axnast/neravox`; the repository was
+renamed from its working name during this milestone, and GitHub redirects the old
+URL. If the repo ever moves again, the only code change needed is `REPO_URL` in
+`src/config.ts`.
 
 ## Amendments
 

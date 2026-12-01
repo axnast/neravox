@@ -23,7 +23,7 @@ Every milestone is judged by gates written **before** the code they judge.
 
 | Milestone | Document | State |
 |---|---|---|
-| 0 | [milestone-0.md](milestone-0.md) | **passed** except G0.7 (deploy) |
+| 0 | [milestone-0.md](milestone-0.md) | **passed** |
 | 1 | [milestone-1.md](milestone-1.md) | registered, not started |
 | 2 | [milestone-2.md](milestone-2.md) | registered, not started |
 | 3 | `milestone-3.md` | to be registered before milestone 3 code |
