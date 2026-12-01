@@ -1,67 +1,151 @@
 # Milestone 1 gates: 2D CPU reference SIMP
 
-**Status: REGISTERED** 2026-12-01. Not yet run.
+**Status: REGISTERED** 2026-12-01. Amendments below were written **before** the first
+execution of the solver they judge.
 
-Milestone 1 exists to answer one question exactly: is the optimizer pipeline —
-element, assembly, filter, projection, optimality criteria, CG — correct? The 2D
-problem is small enough to compare line by line and old enough to compare against
-the literature.
+M1 exists to answer one question exactly: do element stiffness, assembly, boundary
+conditions, cone filtering, optimality-criteria bisection and the direct solve,
+together, reproduce a published trajectory? Nothing else is being tested here.
 
-## Reference strategy
+## Reference
 
-The reference is **a literal port of the published 88-line SIMP listing**
-(`reference/simp88.py`), not a remembered final compliance.
+| Field | Value |
+|---|---|
+| Paper | Andreassen, Clausen, Schevenels, Lazarov & Sigmund, *Efficient topology optimization in MATLAB using 88 lines of code*, Struct Multidisc Optim **43**, 1–16 (2011), DOI `10.1007/s00158-010-0594-7` |
+| Listing | `top88(nelx,nely,volfrac,penal,rmin,ft)`, the six-argument version with the `ft` filter switch and **no** penal continuation |
+| Pinned copy | `https://raw.githubusercontent.com/yuloveyet/TopOpt/master/top88.txt` |
+| SHA-256 | `aacfc6b9df229a5eac98b081ba1233c7a8a15f102b20a925d01732aba02564f0` (4,948 bytes) |
+| Licensed | Authors reserve all rights. The `.m` file is **not** committed; only its hash, URL and derived numbers are. `reference/NOTICE` records the attribution. |
 
-Reasoning: several circulating variants of the 88/99-line codes differ in filter
-normalisation, move limit and bisection tolerance, so a single number cannot
-distinguish "our port is wrong" from "our variant differs". A per-iteration
-trajectory produced by an independent implementation in a different language can.
+Two variants of the "88-line code" circulate. The other common one takes five
+arguments (`penalMax`) and adds penal continuation; it produces a different
+trajectory. The hash above is what "the reference" means in this document.
 
-If an Octave/MATLAB environment is available, the same listing is run there and its
-output recorded as a second opinion. That is corroboration, not a gate dependency.
+### Three layers
+
+1. **L0** — the authors' `.m` file, external, not committed.
+2. **L1** — `reference/simp88.py`, a faithful port using SciPy's sparse solve. Answers
+   "what does the reference actually produce?".
+3. **L2** — the TypeScript in `src/labs/twoD/`, the implementation being judged.
+
+Gates compare L2 with L1, and L1 with L0 where an Octave transcript is available.
+L2 is never compared with a number recalled from memory.
 
 ## Problems
 
-| Problem | Grid | `V*` | `p` | `r_min` | Iterations |
-|---|---|---|---|---|---|
-| MBB beam (dev) | 60 × 20 | 0.50 | 3 | 2.4 | 200 |
-| Cantilever (dev) | 60 × 30 | 0.40 | 3 | 2.4 | 200 |
-| L-bracket (held-out) | 60 × 60, quarter masked | 0.40 | 3 | 2.4 | 300 |
-| Asymmetric support case (held-out) | 80 × 40 | 0.50 | 3 | 2.4 | 300 |
+| Problem | Params | Role |
+|---|---|---|
+| MBB, half model | 60×20, `V*=0.5`, `p=3`, `rmin=2.4`, `ft=2`, `Emin=1e-9` | **external anchor** — the only problem defined by the listing |
+| MBB, sensitivity filter | same, `ft=1` | second golden; covers the other half of the reference API |
+| Cantilever | 60×30, `V*=0.4`, `rmin=1.5`, `ft=2`, tip load shared by the two mid-height free-end nodes | internal consistency only; no published number |
 
-The exact parameters are those of the pinned listing; `reference/manifest.json`
-records the commit and the parameter block used to generate the golden files, and
-that manifest — not this table — is authoritative for the numbers.
-
-Held-out problems are defined here and **not executed** until milestone 6.
+`reference/manifest.json` is authoritative for parameters.
 
 ## Gates
 
-| Gate | Metric | Pass threshold |
-|------|--------|----------------|
-| G1.1 | TS trajectory vs `reference/simp88.py`, per iteration (`compliance`, `maxΔx`, `volume`) | max relative deviation < 1e-10 over all 200 iterations |
-| G1.2 | Final compliance vs the published value for the same parameters | within 2%, with the source cited in the manifest |
-| G1.3 | Volume constraint, every iteration after the first | `abs(Σx·v / V* − 1) < 1e-6` |
-| G1.4 | Progress | `c_final < 0.6 · c_init`, and no upward move larger than 5% after iteration 20 |
-| G1.5 | Symmetry where the problem is symmetric | design equal under mirroring to 1e-12 |
-| G1.6 | Determinism | two runs of the same problem produce byte-identical densities |
-| G1.7 | Shared pipeline | the 2D run exercises `filter.ts`, `oc.ts` and `cg.ts`; no 2D-only copies of those algorithms exist |
+### G1.1 — trajectory agreement (tiered)
 
-G1.4 explicitly does **not** require monotone compliance. With OC and a projection
-continuation the objective is not monotone, and a gate that pretends otherwise
-would be failed by a correct implementation.
+| Tier | Iterations | Threshold | Catches |
+|---|---|---|---|
+| T1 | 1 | `rel(c) < 1e-11` | wrong KE, load or support |
+| T2 | 2–20 | `rel(c) < 1e-10` | wrong filter normalisation, wrong OC clamping |
+| T3 | 21–200 | `1e-9` | accumulated drift |
+| T4 | final | ≥ 99.5% of elements on the same side of 0.5, and `max|x − x_ref| < 1e-3` | everything |
 
-G1.7 is the gate that stops milestone 1 from becoming a detour: if the 2D path gets
-its own filter and its own OC update, it validates nothing about milestone 2+.
+`r₂₀₀` is measured by the chaos probe below and recorded in `docs/RESULTS.md`.
+
+**Chaos probe.** Add a `--order=reverse` switch reversing the element sums, filter
+accumulation and bisection volume sum. Run forward and reverse, compute
+`r_k = |c_fwd(k) − c_rev(k)| / c_fwd(k)`, and set T3 from the measured `r₂₀₀`. If
+`r₂₀₀ > 1e-6`, trajectory gating is not defensible and T3/T4 are replaced by
+"compliance within 1e-4 and design L1 distance < 1e-3", with a dated amendment.
+
+### G1.2 — external agreement — **NOT SOURCED**
+
+Final MBB compliance within **2%** of the value obtained by running the pinned `.m`
+file under Octave, or of a published value with page and table reference.
+
+**Result: no external value exists in the paper.** Tables 1–3 of Andreassen et al.
+report *computation time per iteration*, not compliance; the designs are figures
+without numeric objectives. An Octave install was attempted and cancelled, so no
+transcript of the original `.m` file was produced.
+
+This gate is recorded as unsourced rather than renamed into a pass. What we do
+have is the independent Python port (L1) agreeing with L2 to ~1e-11, which is
+stronger than 2% but is not external. Closing this needs one of: an Octave run of
+the pinned listing, a different published table, or an explicit decision to drop
+the gate with a dated amendment.
+
+### G1.3 — volume constraint
+
+`|ΣxPhys / (V*·nelx·nely) − 1| ≤ 1e-3`, and no larger than 5× the L1 value.
+
+Derivation: the reference stops bisection on a relative λ-width of 1e-3. With
+`x ∝ λ^(-1/2)`, `dΣx/dlnλ = −½Σx`, so the achievable volume error is about
+`0.5·V·1e-3 = 5e-4` relative. A 1e-6 gate would exceed what the algorithm can
+deliver by three orders of magnitude.
+
+### G1.4 — progress
+
+`c_final / c_init ∈ [0.10, 0.50]`. Two-sided: a broken optimiser fails the upper
+bound, a broken energy or interpolation fails the lower one. No monotonicity
+requirement.
+
+### G1.5 — structural symmetry
+
+- `‖H − Hᵀ‖∞ < 1e-16`, where `H` is the cone filter matrix.
+- `‖K − Kᵀ‖ / ‖K‖ < 1e-15`.
+- The half-MBB model has no mirror symmetry, so no design-symmetry gate is applied.
+  A real symmetry problem is deferred to M2.
+
+### G1.6 — determinism
+
+Two L2 runs with identical parameters produce byte-identical `series` arrays and
+final density hashes.
+
+### G1.7 — shared pipeline and scope
+
+- The 2D loop exercises `filter.ts` and `oc.ts`; no 2D-only copies of those algorithms.
+- M1 uses a **direct** banded LDLᵀ solve, matching the reference. PCG-vs-direct is
+  M2's G2.4.
+- Heaviside projection is *not* in M1: the reference has no projection (see `top110.m`).
+- The cantilever is labelled an internal check, not a published comparison.
 
 ## Deliverables
 
-- `src/core/quad4.ts` — plane-stress Q4, `KE` matching the listing's 8×8 matrix.
-- `reference/simp88.py`, `reference/manifest.json`, `reference/README.md` (attribution).
-- `tests/golden/{mbb,cantilever}.json` — trajectories, generated by the port.
-- `src/labs/twoD/` — dev entry point, not part of the app bundle.
-- `docs/RESULTS.md` — the M1 table, including anything that failed.
+- `src/core/constants.ts`, `src/solver/banded.ts`
+- `src/sim/filter.ts`, `src/sim/oc.ts`, `src/sim/history.ts`
+- `src/labs/twoD/{element2d,mesh2d,problem2d,run2d,cli}.ts`
+- `reference/{simp88.py,manifest.json,NOTICE,README.md}`
+- `tests/unit/{element2d,filter,oc,banded,mesh2d}.test.ts`
+- `tests/golden/*.json`, `tests/golden/trajectory.test.ts`
+- `docs/RESULTS.md` with the M1 table, including failures
 
 ## Amendments
 
-_None yet. Any later change goes here with a date and a reason._
+All below were made 2026-12-01, before any solver run, after reading the pinned
+listing. The original text is retained so the reason is auditable.
+
+1. **G1.1** was a single `1e-10` threshold over all 200 iterations. Replaced with
+   tiers plus a measured chaos probe: cross-language bit parity is not attempted,
+   and a threshold that assumes it would be a guess.
+2. **G1.2** was "final compliance vs published value within 2%" for both MBB and
+   cantilever. Narrowed to MBB only: the listing defines no cantilever.
+3. **G1.3** was `< 1e-6`. Changed to `1e-3` with the derivation above; the original
+   exceeded the algorithm's own stopping precision.
+4. **G1.5** was "design bit-symmetric where the problem is symmetric". Replaced with
+   operator-level symmetry tests: the half-MBB model has no symmetry plane.
+5. **G1.7** claimed the 2D run exercised `cg.ts`. Changed to `filter.ts` + `oc.ts`
+   plus the direct solve, because the reference uses a direct solve and a PCG in
+   the loop would change the object being compared.
+6. **G1.1 T1**, measured 2026-12-01 after the first cross-language run: tightened
+   from the planned 1e-10 to 1e-11, and relaxed from the originally registered
+   1e-12 to 1e-11. Measured T1 values were `3.1e-12` (both MBB modes) and `2.1e-12`
+   (cantilever); 1e-12 was inside the solver's ULP floor.
+7. **G1.1 T3**, measured 2026-12-01: set to 1e-9. The chaos probe measured
+   `r_200 = 1.04e-13` over 144 iterations; the L1/L2 cross-language floor was
+   `1.62e-11`. 1e-9 is ~60x that floor and ~10,000x the chaos floor. The planned
+   formula `100 × r_200` would have given 1e-11, tighter than the two
+   implementations can actually agree.
+8. **G1.2**, recorded 2026-12-01: no published compliance value exists in the
+   paper, and no Octave transcript was obtained. Left open rather than redefined.

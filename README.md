@@ -10,10 +10,11 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 0 of 6.** Scaffold, device probe, CI and the Pages deploy
-> are live. Nothing optimizes anything yet. Progress lives in
-> [docs/ROADMAP.md](docs/ROADMAP.md); what gets built next is gated in
-> [docs/gates](docs/gates).
+> **Status: milestone 1 of 6.** The 2D reference SIMP solver matches an independent
+> Python port of the published 88-line code to ~1e-11 on MBB and cantilever. The
+> external-compliance gate is open (the paper publishes no numeric compliance);
+> see [docs/RESULTS.md](docs/RESULTS.md). Progress lives in
+> [docs/ROADMAP.md](docs/ROADMAP.md); gates in [docs/gates](docs/gates).
 
 ## What it will do
 
@@ -47,9 +48,12 @@ machine. Download that report as JSON — it is what every benchmark record is s
 with.
 
 ```bash
-npm test           # unit tests
+npm test           # unit tests + golden trajectories + chaos probe
+npm run test:golden
+npm run golden     # regenerate golden JSON from the Python reference
 npm run typecheck
 npm run build
+npm run solve:2d -- --problem mbb --plot
 npm run bench      # regenerate docs/BENCHMARKS.md from bench/results/
 npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 ```
@@ -66,7 +70,7 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 | # | Milestone | State |
 |---|-----------|-------|
 | 0 | Scaffold, device probe, CI, Pages | **done** — [live](https://axnast.github.io/neravox/) |
-| 1 | 2D CPU reference SIMP, matched to a literal port | next |
+| 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | planned |
 | 3 | WebGPU K·u and PCG, parity with CPU | planned |
 | 4 | Geometric multigrid, 1M elements | planned |

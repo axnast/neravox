@@ -178,6 +178,11 @@ x_e ← clamp(x_e · B_e^{1/2}, max(0, x_e − 0.2), min(1, x_e + 0.2))
 filter still sees them, which is the standard formulation and keeps the projection
 well behaved at the boundary.
 
+The 2D reference pins a different variant: the six-argument `top88` listing has a
+fixed `p = 3`, `E_min = 1e-9`, no Heaviside projection and no continuation, and a
+filter-mode switch (`ft = 1` sensitivity filter, `ft = 2` density filter). Its
+`E_min` is a property of that problem, not a change to the 3D default.
+
 ## 7. Precision
 
 Everything device-resident is `Float32Array`; the CPU reference path is
@@ -211,7 +216,7 @@ watertightness check (every edge shared by exactly two triangles) gates the expo
 | Symbol | Value | Notes |
 |---|---|---|
 | `E_0` | 1 | Nondimensional. |
-| `E_min` | 1e-6 | v1. 1e-9 is a research setting, see §7. |
+| `E_min` | 1e-6 (3D), 1e-9 (2D anchor) | Per-problem. The 2D reference uses 1e-9 to match the published listing; see §7. |
 | `ν` | 0.3 | |
 | `p` | 3 | SIMP penalty. |
 | `r_min` | 1.5 h (3D), 2.4 (2D MBB anchor) | Documented per problem. |
