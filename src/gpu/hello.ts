@@ -1,4 +1,4 @@
-/** WebGPU "hello compute": doubles an array on the GPU and checks the result. */
+/** WebGPU "hello compute": doubles a buffer on the GPU and checks the result. */
 
 const SHADER = /* wgsl */ `
 @group(0) @binding(0) var<storage, read_write> data: array<f32>;
@@ -14,39 +14,34 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
 export interface HelloResult {
   ok: boolean;
-  adapter: string;
-  maxStorageBufferBindingSize: number;
-  maxBufferSize: number;
+  n: number;
+  ms: number;
   message: string;
 }
 
-export async function runHelloCompute(n = 1024): Promise<HelloResult> {
-  if (!navigator.gpu) {
-    return { ok: false, adapter: "none", maxStorageBufferBindingSize: 0, maxBufferSize: 0, message: "WebGPU not available in this browser." };
-  }
-  const adapter = await navigator.gpu.requestAdapter();
-  if (!adapter) {
-    return { ok: false, adapter: "none", maxStorageBufferBindingSize: 0, maxBufferSize: 0, message: "No GPU adapter found." };
-  }
-  const device = await adapter.requestDevice({
-  requiredLimits: {
-    maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
-    maxBufferSize: adapter.limits.maxBufferSize,
-  },
-});
-  const input = new Float32Array(n).map((_, i) => i);
+/**
+ * Round-trips `n` f32 values through a compute dispatch. Values are integers
+ * below 2^17, so doubling is exact in f32 and the comparison can be strict.
+ */
+export async function runHelloCompute(device: GPUDevice, n = 1 << 16): Promise<HelloResult> {
+  const started = performance.now();
+  const input = new Float32Array(n);
+  for (let i = 0; i < n; i++) input[i] = i;
 
   const storage = device.createBuffer({
+    label: "hello/storage",
     size: input.byteLength,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
   });
   const readback = device.createBuffer({
+    label: "hello/readback",
     size: input.byteLength,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(storage, 0, input);
 
   const pipeline = device.createComputePipeline({
+    label: "hello/double",
     layout: "auto",
     compute: { module: device.createShaderModule({ code: SHADER }), entryPoint: "main" },
   });
@@ -55,26 +50,38 @@ export async function runHelloCompute(n = 1024): Promise<HelloResult> {
     entries: [{ binding: 0, resource: { buffer: storage } }],
   });
 
-  const enc = device.createCommandEncoder();
-  const pass = enc.beginComputePass();
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
   pass.setPipeline(pipeline);
   pass.setBindGroup(0, bind);
   pass.dispatchWorkgroups(Math.ceil(n / 64));
   pass.end();
-  enc.copyBufferToBuffer(storage, 0, readback, 0, input.byteLength);
-  device.queue.submit([enc.finish()]);
+  encoder.copyBufferToBuffer(storage, 0, readback, 0, input.byteLength);
+  device.queue.submit([encoder.finish()]);
 
   await readback.mapAsync(GPUMapMode.READ);
-  const out = new Float32Array(readback.getMappedRange().slice(0));
+  const output = new Float32Array(readback.getMappedRange().slice(0));
   readback.unmap();
 
-  const ok = out.every((v, i) => v === input[i]! * 2);
-  const info = adapter.info;
+  storage.destroy();
+  readback.destroy();
+
+  let mismatch = -1;
+  for (let i = 0; i < n; i++) {
+    if (output[i] !== input[i]! * 2) {
+      mismatch = i;
+      break;
+    }
+  }
+
+  const ms = Math.round((performance.now() - started) * 100) / 100;
   return {
-    ok,
-    adapter: [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(" ") || "unknown",
-    maxStorageBufferBindingSize: device.limits.maxStorageBufferBindingSize,
-    maxBufferSize: device.limits.maxBufferSize,
-    message: ok ? "GPU compute round-trip OK." : "GPU result mismatch.",
+    ok: mismatch === -1,
+    n,
+    ms,
+    message:
+      mismatch === -1
+        ? `GPU compute round-trip OK — ${n.toLocaleString("en-US")} f32 in ${ms} ms.`
+        : `GPU result mismatch at index ${mismatch}: expected ${input[mismatch]! * 2}, got ${output[mismatch]}.`,
   };
 }

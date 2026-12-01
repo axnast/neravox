@@ -1,29 +1,142 @@
-# topopt-web
+# Neravox
 
-Browser-native 3D topology optimization (SIMP) running on WebGPU. Define a design space, supports and loads; get the stiffest material layout for a volume budget; export an STL for printing. No install, no server.
+**Browser-native topology optimization.** Define a design space, supports and loads;
+Neravox searches for the stiffest layout of material that fits a volume budget, then
+hands you an STL. SIMP, matrix-free, running on WebGPU in a single tab. No install,
+no server, nothing uploaded.
 
-> Status: **scaffold.** Nothing here optimizes anything yet. See [docs/ROADMAP.md](docs/ROADMAP.md).
+[![CI](https://github.com/axnast/neravox/actions/workflows/ci.yml/badge.svg)](https://github.com/axnast/neravox/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> **Status: milestone 0 of 6.** Scaffold, device probe and CI are in place; the
+> Pages workflow is written and waiting for a repository to deploy from. Nothing
+> optimizes anything yet. Progress lives in [docs/ROADMAP.md](docs/ROADMAP.md); what
+> gets built next is gated in [docs/gates](docs/gates).
+
+## What it will do
+
+```
+design space + supports + loads + volume budget
+              │
+              ▼
+     ┌─────────────────┐
+     │   SIMP loop     │   ← matrix-free hex8 K·u on the GPU
+     │  filter → project│
+     │  → OC update    │   ← PCG, multigrid preconditioned
+     └────────┬────────┘
+              ▼
+        density field
+              │
+              ▼
+   marching cubes → STL
+```
+
+A brace that looks like bone, designed in a browser tab.
 
 ## Quick start
 
 ```bash
 npm install
-npm run dev        # open the printed URL in Chrome/Edge; the page runs a WebGPU smoke test
-npm test           # unit tests
-npm run typecheck
+npm run dev        # open the printed URL in Chrome or Edge
 ```
 
-## Method (planned)
+The page probes your adapter and reports the buffer limits that bound a solve on this
+machine. Download that report as JSON — it is what every benchmark record is stamped
+with.
 
-- Voxel grid, hex8 elements, matrix-free K·u (one shared 24×24 element stiffness matrix)
-- Preconditioned CG with geometric multigrid
-- SIMP + optimality-criteria update, density filter, Heaviside projection
-- Marching cubes → STL export
+```bash
+npm test           # unit tests
+npm run typecheck
+npm run build
+npm run bench      # regenerate docs/BENCHMARKS.md from bench/results/
+npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
+```
+
+## Requirements
+
+- **Runtime:** a WebGPU browser — Chrome or Edge 113+, or Safari 26+. Firefox is
+  behind a flag. Without WebGPU the page loads, explains why it cannot run, and
+  reports what the probe saw.
+- **Dev:** Node 20+. `npm run probe` needs Node 22+ (global `WebSocket`).
+
+## Status
+
+| # | Milestone | State |
+|---|-----------|-------|
+| 0 | Scaffold, device probe, CI, Pages | **done** — Pages deploy pending |
+| 1 | 2D CPU reference SIMP, matched to a literal port | next |
+| 2 | 3D CPU, matrix-free, Jacobi-PCG | planned |
+| 3 | WebGPU K·u and PCG, parity with CPU | planned |
+| 4 | Geometric multigrid, 1M elements | planned |
+| 5 | Heaviside, passive regions, multi-load, symmetry, UI | planned |
+| 6 | Public app, docs, benchmark report | planned |
+
+Each milestone has pass/fail gates written down **before** the code they judge.
+See [docs/gates](docs/gates) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+## How it works
+
+Short version; the normative description is [docs/METHOD.md](docs/METHOD.md).
+
+- **Voxel hex8, matrix-free.** One 24×24 element stiffness matrix, reused
+  everywhere. The global stiffness matrix is never assembled — `K·u` is computed
+  element by element, which is what makes a million elements fit in GPU memory.
+- **PCG with geometric multigrid.** Jacobi first for correctness, then a V-cycle
+  preconditioner. Mesh-independent iteration counts are the difference between a
+  demo and a tool.
+- **SIMP + optimality criteria** with a density filter and Heaviside projection
+  under continuation.
+- **Precision is the main risk.** No `f64` in WebGPU, and topology optimization has
+  an enormous stiffness contrast. The escalation plan is in METHOD §7 rather than
+  discovered half-way through.
+- **STL out.** Marching cubes at 0.5 on a node-averaged field, light Taubin
+  smoothing, watertightness check, binary STL.
+
+## Repository layout
+
+```
+src/core/     grid, mesh, element matrices, fields
+src/fem/      matrix-free operators, CPU kernels, problem definitions
+src/sim/      filter, projection, optimality criteria, driver
+src/solver/   PCG, Jacobi, multigrid, dense reference solve
+src/gpu/      device probe, WebGPU operators, WGSL pipelines
+src/io/       marching cubes, STL, project files
+src/ui/       Three.js scene and panels
+reference/    literal 2D reference port and golden trajectories
+bench/        harness and recorded runs
+docs/         method, design log, roadmap, gates, benchmark report
+```
+
+`src/core`, `src/gpu` and `src/ui` exist today. Everything else is created by the
+milestone that needs it — no placeholder modules.
 
 ## Validation policy
 
-Every milestone has pass/fail gates written down in `docs/gates/` **before** the code that is judged by them is run. Tune on the dev problems, report on held-out ones, and publish failures as well as successes. Changes to a gate after the fact are dated amendments, never silent edits.
+Every milestone has gates written down before the code is judged, in
+[docs/gates](docs/gates). Tune on the dev set (2D MBB, cantilever), evaluate on a
+held-out set (bridge, L-bracket, torsion block, mounting plate) that is not touched
+until the last milestone, and publish failures alongside successes. A gate changed
+after the fact is a dated amendment, never a silent edit.
+
+Reference numbers are generated, not remembered: the 2D anchor is a literal port of
+the published 88-line SIMP code, and the TypeScript implementation must reproduce
+its per-iteration trajectory, not just a final compliance someone quoted once.
+
+## Non-goals for v1
+
+Stress constraints. Multi-material. Manufacturing constraints beyond the filter
+(overhang, minimum member size, draw direction). Dynamic and nonlinear analysis.
+Custom element shapes. A server component of any kind.
+
+## Benchmarking
+
+`docs/BENCHMARKS.md` is generated from [bench/results](bench/results) and refuses to
+render malformed records. A number without an adapter, a commit and a device report
+is not a benchmark.
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
+
+The 2D reference port in `reference/` derives from the published 88-line educational
+code and is documented there separately. It is not part of the shipped application.

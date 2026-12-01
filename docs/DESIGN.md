@@ -1,8 +1,84 @@
 # Design notes
 
-Working document. Record decisions and their reasons here as they are made.
+Working log. Decisions with a reason, recorded when they are made. If a decision is
+reversed, it gets a new entry with the date and the reason — the old one stays.
+
+## Locked decisions
+
+**D1 — `f32` device fields, `f64` CPU reference.** WebGPU has no `f64`. The CPU path
+exists to generate golden data and to check the GPU path, so it stays in double. One
+`RealVec = Float32Array | Float64Array` alias keeps the two honest about which is
+which.
+
+**D2 — Node-major DOF layout, x-fastest nodes and elements.** `u[3·node + c]`.
+Matches `src/core/grid.ts`. Every kernel, golden file and JSON record assumes it; it
+is not a refactoring candidate.
+
+**D3 — Boundary conditions by masking, not compaction.** Fixed DOFs keep their slot
+and get `y[d] = u[d]`, `b[d] = 0`. A few percent of wasted work, in exchange for
+gathers that stay index arithmetic. Revisit only with a profile in hand.
+
+**D4 — The 2D path shares the optimizer.** Milestone 1 validates `filter.ts`,
+`oc.ts` and the CG driver, not a separate toy. Only the element and the dimension
+are 2D-specific. This is what makes it an anchor rather than a detour.
+
+**D5 — The optimizer is an async generator with an `AbortSignal`.** The UI, the
+benchmark harness and the tests consume the same driver, and a 128³ run stays
+cancellable. Retrofitting this later touches every loop.
+
+**D6 — Symmetry is an index map over the design vector.** Reduced variables expand
+to the full field; sensitivities collapse back by summing mirrored entries. Post-hoc
+mirroring of a finished design is not equivalent and hides constraint violations
+until the last iteration.
+
+**D7 — Multi-load is in the data model from the start.** `loadCases: LoadCase[]`,
+objective `Σ wₖ fₖᵀuₖ`. v1's UI exposes one case; the solver does not need to know.
+
+**D8 — No Rust/WASM.** The `f64` TypeScript path under Node is the reference and the
+golden generator. A second toolchain would add build complexity and buy no gate we
+have written. Explicit non-goal for v1.
+
+**D9 — No UI framework.** Three.js plus plain TypeScript panels. The interface is a
+form and an orbit camera; a framework is bundle weight and version churn.
+
+**D10 — Benchmarks are documents with provenance.** A record carries the adapter,
+the limits, the commit and the timestamp, and the docs are generated from records.
+A number that cannot be traced to a file is not quoted.
+
+**D11 — `E_min = 1e-6` for v1.** Keeps the stiffness contrast inside what f32 can
+resolve without a second precision path. The escalation order (true residual →
+compensated dot products → defect correction) is written down in METHOD §7 before
+it is needed, so precision work is a decision rather than a surprise.
+
+**D12 — Element-parity matvec, 8 dispatches.** Elements of the same `(i&1,j&1,k&1)`
+class share no nodes, so writes are conflict-free, the result is deterministic, and
+no atomics are needed. Class 0 stores, classes 1–7 accumulate.
+
+**D13 — Budget by buffer count, not bytes.** The first real probe (AMD RDNA-2,
+2026-12-01) reports 2 GiB per binding but only **8 storage buffers per shader stage
+and 4 bind groups**. A CG step wants `u`, `r`, `p`, `q`, `diag` in one stage, and a
+V-cycle adds more. Kernel design is therefore constrained by binding slots, not by
+memory: pack scratch vectors into larger buffers rather than adding bindings, and
+keep total resident memory under the per-device binding size so a single allocation
+never has to be split.
 
 ## Open questions
-- float32-only CG at high stiffness contrast: raise minimum stiffness, rely on multigrid, or mixed-precision defect correction?
-- Storage-buffer binding limits vs target resolution on typical GPUs
-- CPU reference in TypeScript only, or Rust/WASM as well?
+
+- **Multigrid transfer for high contrast.** Rediscretisation from the mean of the
+  children's densities is the standard, and it deletes one-element-thick members on
+  coarse levels. Whether filtered restriction is enough, or whether the hierarchy
+  needs rebuilding as β rises, is decided by G4.2.
+- **Headless WebGPU in CI.** One day at milestone 3 to try Chrome + SwiftShader under
+  Playwright. If it works, the parity tests gate every PR; if not, they run locally
+  and the device report goes into the record.
+- **Marching cubes resolution during iteration.** Half-resolution previews every 5
+  iterations versus a full isosurface only on demand. Decided by measured UI frame
+  time at milestone 5.
+
+## Resolved
+
+- *CPU reference in TypeScript only, or Rust/WASM as well?* TypeScript only (D8).
+- *float32 CG at high contrast: raise `E_min`, multigrid, or defect correction?* All
+  three, in that order, with the thresholds written down (D11).
+- *Storage-buffer limits vs target resolution?* Measured per device by the probe, and
+  reported to the user as the maximum cube that fits. No hard-coded assumption.

@@ -3,16 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>topopt-web</title>
-    <style>
-      body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
-      pre { background: #8881; padding: 1rem; border-radius: 6px; }
-    </style>
+    <title>Neravox — browser-native topology optimization</title>
+    <meta
+      name="description"
+      content="Neravox finds the stiffest material layout inside a design space, entirely in your browser. SIMP topology optimization on WebGPU, exported as an STL."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta property="og:title" content="Neravox" />
+    <meta property="og:description" content="Browser-native 3D topology optimization on WebGPU." />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0c10'/%3E%3Cpath d='M7 21.5V11l9-4 9 4v10.5l-9 4z' fill='none' stroke='%234d9fff' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M7 11l9 4 9-4M16 15v10.5' fill='none' stroke='%234d9fff' stroke-width='1.4' opacity='.55'/%3E%3C/svg%3E"
+    />
   </head>
   <body>
-    <h1>topopt-web</h1>
-    <p>WebGPU smoke test:</p>
-    <pre id="status">running…</pre>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

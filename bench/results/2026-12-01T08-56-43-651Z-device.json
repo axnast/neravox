@@ -1,0 +1,41 @@
+{
+  "tool": "neravox",
+  "schema": 1,
+  "kind": "device-probe",
+  "timestamp": "2026-12-01T08:56:43.651Z",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": {
+    "vendor": "amd",
+    "architecture": "rdna-2",
+    "device": "",
+    "description": ""
+  },
+  "isFallbackAdapter": false,
+  "features": [
+    "core-features-and-limits"
+  ],
+  "limits": {
+    "maxStorageBufferBindingSize": 2147483644,
+    "maxBufferSize": 2147483648,
+    "maxStorageBuffersPerShaderStage": 8,
+    "maxStorageTexturesPerShaderStage": 4,
+    "maxSamplersPerShaderStage": 16,
+    "maxBindGroups": 4,
+    "maxComputeWorkgroupStorageSize": 16384,
+    "maxComputeInvocationsPerWorkgroup": 256,
+    "maxComputeWorkgroupSizeX": 256,
+    "maxComputeWorkgroupSizeY": 256,
+    "maxComputeWorkgroupSizeZ": 64,
+    "maxComputeWorkgroupsPerDimension": 65535,
+    "maxUniformBufferBindingSize": 65536,
+    "maxTextureDimension2D": 8192
+  },
+  "capacity": {
+    "float32PerBinding": 536870911,
+    "approxMaxDof": 536870910,
+    "approxMaxElements": 178956970,
+    "approxMaxGridSide": 563,
+    "millionElementFieldBytes": 12000000,
+    "millionElementFieldFits": true
+  }
+}
