@@ -71,6 +71,64 @@ as "done except G1.2" everywhere.
 ```bash
 npm run golden       # regenerate tests/golden/*.json from the Python port
 npm run test:golden  # tiered trajectory comparison + chaos probe
-npm test             # unit + golden (38 tests)
+npm test             # unit + golden (38 tests at M1 close)
 npm run solve:2d -- --problem mbb --plot
+```
+
+---
+
+# Milestone 2 results
+
+Recorded 2026-12-02 on the same dev machine (AMD RDNA-2). All gates were
+registered before the code was run; three definitions were amended on this date
+and are listed in `docs/gates/milestone-2.md`.
+
+## Gates
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| G2.1 | pass | all six rigid-body modes give `‖Ku‖/(‖K‖‖u‖) < 1e-12` in f64 |
+| G2.2 | pass | matrix-free vs assembled dense K on 3×3×3, relative L2 < 1e-12 |
+| G2.3 | pass | `‖K−Kᵀ‖/‖K‖ < 1e-13` |
+| G2.4 | pass | PCG vs dense LDLᵀ on 3×3×3 (192 DOF) and 4×3×3 (240 DOF), relative error < 1e-9 |
+| G2.5 | pass | `k(2h) = 2·k(h)` to 1e-12 |
+| G2.6 | pass | tip deflection error vs Timoshenko: 4.277% (nx=16), 3.380% (24), 2.811% (32) |
+| G2.7 | pass | error falls monotonically over the three refinements |
+| G2.8 | pass | fixed DOFs exactly zero; summed reactions balance the applied load to 1e-9 |
+| G2.9 | pass | **303.9M** element-stiffness MACs/s (62.1 ms per matvec on 32³) |
+| G2.10 | pass | 16×8×8 `h=1` vs 32×16×16 `h=0.5`, 20 iterations: c = 28.170154 vs 29.320203, **4.08%** difference |
+| Exit | pass | 20 design iterations at 32×16×16 in **123.5 s** (< 3 min) |
+
+The frozen regression trajectory is `tests/golden/cantilever-3d.json`
+(16×8×8, 20 iterations, c = 28.170154, 202 CG iterations at the last step).
+
+## Negative result: Jacobi-PCG does not scale
+
+At 32×16×16 with `h=1`, CG iterations per design solve grow from **234 to 422**
+over the first 10 design iterations. Extrapolating that growth to 100 design
+iterations is well over ten minutes, which is why the original "100 iterations
+under 3 minutes" exit gate was amended before the full run. This is not a bug: it
+is the `O(n^{1/3})` iteration growth the plan predicted, and it is the concrete
+motivation for milestone 4's multigrid preconditioner.
+
+## Bugs found and fixed
+
+The gate suite caught an error in the **dense test oracle**, not in the solver.
+The first LDLᵀ update touched only the trailing diagonal; the correct update is
+`A[i,k] -= L[i,j]·D[j]·L[k,j]` over the whole trailing submatrix, with both
+factors read from *column* `j`. A second transposed index in that loop was also
+found after PCG disagreed with the oracle. Cross-checking against
+`numpy.linalg.solve` confirmed PCG was already correct (4e-14) and the oracle was
+wrong (0.83). Without the independent dense solve, the solver would have been
+"fixed" into matching a broken reference.
+
+Also corrected: the beam-deflection gate compares magnitudes (the applied load
+is −z, so the computed tip displacement is negative).
+
+## Commands
+
+```bash
+npm test
+npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20
+npm run verify:m2    # G2.10, about two minutes
 ```

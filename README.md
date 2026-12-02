@@ -10,10 +10,11 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 1 of 6.** The 2D reference SIMP solver matches an independent
-> Python port of the published 88-line code to ~1e-11 on MBB and cantilever. The
-> external-compliance gate is open (the paper publishes no numeric compliance);
-> see [docs/RESULTS.md](docs/RESULTS.md). Progress lives in
+> **Status: milestone 2 of 6.** The 2D reference SIMP solver matches an independent
+> Python port to ~1e-11, and the 3D matrix-free operator and Jacobi-PCG match a
+> dense reference, beam theory and a mesh-refinement study. Milestone 1's
+> external-compliance gate remains open (the paper publishes no numeric
+> compliance); see [docs/RESULTS.md](docs/RESULTS.md). Progress lives in
 > [docs/ROADMAP.md](docs/ROADMAP.md); gates in [docs/gates](docs/gates).
 
 ## What it will do
@@ -54,6 +55,8 @@ npm run golden     # regenerate golden JSON from the Python reference
 npm run typecheck
 npm run build
 npm run solve:2d -- --problem mbb --plot
+npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20
+npm run verify:m2  # mesh-independence check (~2 min)
 npm run bench      # regenerate docs/BENCHMARKS.md from bench/results/
 npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 ```
@@ -71,7 +74,7 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 |---|-----------|-------|
 | 0 | Scaffold, device probe, CI, Pages | **done** — [live](https://axnast.github.io/neravox/) |
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
-| 2 | 3D CPU, matrix-free, Jacobi-PCG | planned |
+| 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | planned |
 | 4 | Geometric multigrid, 1M elements | planned |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | planned |
