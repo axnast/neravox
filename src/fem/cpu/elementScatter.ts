@@ -29,7 +29,7 @@ export class ElementScatterOperator implements Operator {
   }
 
   /** SIMP stiffness factors, recomputed once per design iteration. */
-  setDensity(rho: Float64Array): void {
+  setDensity(rho: Float64Array | Float32Array): void {
     for (let e = 0; e < this.factors.length; e++) {
       const r = rho[e]!;
       this.factors[e] = this.Emin + r * r * r * (1 - this.Emin);

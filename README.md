@@ -10,12 +10,13 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 2 of 6.** The 2D reference SIMP solver matches an independent
-> Python port to ~1e-11, and the 3D matrix-free operator and Jacobi-PCG match a
-> dense reference, beam theory and a mesh-refinement study. Milestone 1's
-> external-compliance gate remains open (the paper publishes no numeric
-> compliance); see [docs/RESULTS.md](docs/RESULTS.md). Progress lives in
-> [docs/ROADMAP.md](docs/ROADMAP.md); gates in [docs/gates](docs/gates).
+> **Status: milestone 3 of 6.** The 2D reference matches an independent Python
+> port to ~1e-11; the 3D matrix-free PCG matches a dense reference, beam theory
+> and mesh refinement; the WebGPU operator and device-side PCG match the CPU
+> and run ~37× faster at 64³. Two gates are open: M1's published compliance
+> (the paper prints none) and M3's second-GPU check (this machine exposes one).
+> See [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
+> [docs/gates](docs/gates).
 
 ## What it will do
 
@@ -75,7 +76,7 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 | 0 | Scaffold, device probe, CI, Pages | **done** — [live](https://axnast.github.io/neravox/) |
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
-| 3 | WebGPU K·u and PCG, parity with CPU | planned |
+| 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid, 1M elements | planned |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | planned |
 | 6 | Public app, docs, benchmark report | planned |

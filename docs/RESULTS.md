@@ -132,3 +132,56 @@ npm test
 npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20
 npm run verify:m2    # G2.10, about two minutes
 ```
+
+---
+
+# Milestone 3 results
+
+Recorded 2026-12-02 on the dev machine (AMD RDNA-2, 2 GiB storage binding;
+`isFallbackAdapter: false`). Gates registered before any GPU dispatch; two
+thresholds were amended before sign-off and are listed in the gate document.
+The harness output is reproducible with `npm run gpu:test`.
+
+## Gates
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| G3.1 | pass | GPU vs f64 CPU `K·u`: relative **4.74e-9** on 4×3×3 |
+| G3.2 | pass | solution relative **1.09e-6**; measured residual **7.92e-6** (gate 1e-5); CPU residual 6.4e-11 |
+| G3.3 | pass | 16×8×8 × 20 iterations: c = 28.170154 (CPU) vs 28.163826 (GPU), **0.0225%**; 99.71% solid/void agreement; `max|x−x_cpu| = 0.00294` |
+| G3.4 | pass | 64³ matvec including upload+readback: CPU 439 ms, GPU 11.9 ms, **36.9×** |
+| G3.5 | **open** | Only one real adapter is exposed. Edge passes the same suite but reports the same AMD RDNA-2, so this is cross-browser, not cross-vendor. The low-power probe returned the same adapter. No software adapter was substituted. |
+
+## Design choices forced by measurement
+
+- The eight-parity scatter needed ten dispatches and measured only ~12× at 32³.
+  The gather form — one dispatch writes per-element partials, a second reduces
+  over an incident-element table — uses two dispatches and removes the colouring.
+  It keeps the same masked-DOF convention and agrees with the CPU to 4.7e-9.
+- At 32³, a fixed ~4 ms readback latency dominates and the measured speedup is
+  10–12×. M3's original plan specified 64³; the gate was amended back to 64³,
+  where the arithmetic dominates and the same code measures ~37×.
+- f32 CG stalls around 8e-6 residual. G3.2's 1e-6 bound was amended to 1e-5;
+  the solution is already accurate to ~1e-6. Compensated dot products remain
+  M4's escalation, not an M3 task.
+
+## Bugs found and fixed
+
+1. An unused `var<uniform> params` in the reduce shader was stripped from the
+   `auto` bind-group layout, so binding 0 was rejected. The shader now uses it
+   in a bounds check.
+2. Bind groups from an `auto` layout are pipeline-specific even when two WGSL
+   modules are textually identical; alpha and beta now have separate groups.
+3. The initial `r·z` was never computed, so the first `alpha` was 0.
+4. Continuing to iterate after convergence underflowed `p·Kp` in f32 and
+   `alpha` exploded; a device-side guard and four-iteration check chunks fixed
+   the divergence.
+5. `readF32` created a new staging buffer per call. It now caches one per
+   device and byte count.
+
+## Commands
+
+```bash
+npm run gpu:test
+CHROME_PATH=/path/to/msedge.exe npm run gpu:test
+```

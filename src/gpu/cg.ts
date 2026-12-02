@@ -1,0 +1,261 @@
+/** GPU PCG: all vector algebra and reductions stay on the device. */
+
+import { createStorage, createUniform, readF32 } from "./buffers.ts";
+import type { GpuOperator } from "./operator.ts";
+import { createPcgPipelines, type PcgPipelines } from "./pipelines/pcg.ts";
+
+export const NWG = 64;
+
+export interface GpuPcgOptions {
+  maxIterations?: number;
+  tolerance?: number;
+  chunk?: number;
+  trueResidualEvery?: number;
+}
+
+export interface GpuPcgResult {
+  x: Float32Array;
+  iterations: number;
+  residual: number;
+  converged: boolean;
+  debugScalars?: number[];
+}
+
+export class GpuPcg {
+  private readonly device: GPUDevice;
+  private readonly op: GpuOperator;
+  private readonly pipelines: PcgPipelines;
+  private readonly n: number;
+
+  private readonly b: GPUBuffer;
+  private readonly x: GPUBuffer;
+  private readonly r: GPUBuffer;
+  private readonly z: GPUBuffer;
+  private readonly p: GPUBuffer;
+  private readonly q: GPUBuffer;
+  private readonly scalars: GPUBuffer;
+  private readonly partials: GPUBuffer;
+  private readonly dotParams: GPUBuffer[];
+  private readonly finParams: GPUBuffer[];
+
+  private readonly dotGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup>>();
+  private readonly finGroups: GPUBindGroup[] = [];
+  private readonly alphaGroup: GPUBindGroup;
+  private readonly betaGroup: GPUBindGroup;
+  private readonly initGroup: GPUBindGroup;
+  private readonly updateXGroup: GPUBindGroup;
+  private readonly jacobiGroup: GPUBindGroup;
+  private readonly updatePGroup: GPUBindGroup;
+  private readonly trueResidualGroup: GPUBindGroup;
+
+  constructor(device: GPUDevice, op: GpuOperator, b: Float32Array) {
+    this.device = device;
+    this.op = op;
+    this.n = op.nDof;
+    this.pipelines = createPcgPipelines(device);
+
+    const zero = new Float32Array(this.n);
+    this.b = createStorage(device, b, "pcg/b");
+    this.x = createStorage(device, zero, "pcg/x", GPUBufferUsage.COPY_SRC);
+    this.r = createStorage(device, zero, "pcg/r");
+    this.z = createStorage(device, zero, "pcg/z");
+    this.p = createStorage(device, zero, "pcg/p");
+    this.q = createStorage(device, zero, "pcg/q");
+    this.scalars = createStorage(device, new Float32Array(8), "pcg/scalars", GPUBufferUsage.COPY_SRC);
+    this.partials = createStorage(device, new Float32Array(NWG), "pcg/partials");
+
+    this.dotParams = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) =>
+      createUniform(device, Uint32Array.from([this.n, NWG, 0, 0]), `pcg/dotParams/${slot}`),
+    );
+    this.finParams = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) =>
+      createUniform(device, Uint32Array.from([NWG, slot, 0, 0]), `pcg/finParams/${slot}`),
+    );
+    this.finGroups = this.finParams.map((params, slot) =>
+      device.createBindGroup({
+        layout: this.pipelines.finalize.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: params } },
+          { binding: 1, resource: { buffer: this.partials } },
+          { binding: 2, resource: { buffer: this.scalars } },
+        ],
+      }),
+    );
+    this.alphaGroup = device.createBindGroup({
+      layout: this.pipelines.alpha.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.scalars } }],
+    });
+    this.betaGroup = device.createBindGroup({
+      layout: this.pipelines.beta.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: this.scalars } }],
+    });
+    this.initGroup = device.createBindGroup({
+      layout: this.pipelines.init.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.b } },
+        { binding: 1, resource: { buffer: this.op.diagBuffer } },
+        { binding: 2, resource: { buffer: this.x } },
+        { binding: 3, resource: { buffer: this.r } },
+        { binding: 4, resource: { buffer: this.z } },
+        { binding: 5, resource: { buffer: this.p } },
+      ],
+    });
+    this.updateXGroup = device.createBindGroup({
+      layout: this.pipelines.updateX.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.x } },
+        { binding: 1, resource: { buffer: this.r } },
+        { binding: 2, resource: { buffer: this.p } },
+        { binding: 3, resource: { buffer: this.q } },
+        { binding: 4, resource: { buffer: this.scalars } },
+      ],
+    });
+    this.jacobiGroup = device.createBindGroup({
+      layout: this.pipelines.jacobi.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.r } },
+        { binding: 1, resource: { buffer: this.op.diagBuffer } },
+        { binding: 2, resource: { buffer: this.z } },
+      ],
+    });
+    this.updatePGroup = device.createBindGroup({
+      layout: this.pipelines.updateP.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.p } },
+        { binding: 1, resource: { buffer: this.z } },
+        { binding: 2, resource: { buffer: this.scalars } },
+      ],
+    });
+    this.trueResidualGroup = device.createBindGroup({
+      layout: this.pipelines.trueResidual.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: this.b } },
+        { binding: 1, resource: { buffer: this.q } },
+        { binding: 2, resource: { buffer: this.r } },
+      ],
+    });
+  }
+
+  private dispatch(pass: GPUComputePassEncoder, pipeline: GPUComputePipeline, group: GPUBindGroup): void {
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.dispatchWorkgroups(Math.ceil(this.n / 64));
+  }
+
+  private dotGroup(a: GPUBuffer, b: GPUBuffer): GPUBindGroup {
+    let inner = this.dotGroups.get(a);
+    if (!inner) {
+      inner = new Map();
+      this.dotGroups.set(a, inner);
+    }
+    let group = inner.get(b);
+    if (!group) {
+      group = this.device.createBindGroup({
+        layout: this.pipelines.dot.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.dotParams[0]! } },
+          { binding: 1, resource: { buffer: a } },
+          { binding: 2, resource: { buffer: b } },
+          { binding: 3, resource: { buffer: this.partials } },
+        ],
+      });
+      inner.set(b, group);
+    }
+    return group;
+  }
+
+  /** dot(a,b) -> scalars[slot], encoded into an existing encoder. */
+  private encodeDot(encoder: GPUCommandEncoder, a: GPUBuffer, b: GPUBuffer, slot: number): void {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(this.pipelines.dot);
+    pass.setBindGroup(0, this.dotGroup(a, b));
+    pass.dispatchWorkgroups(NWG);
+    pass.end();
+
+    const fin = encoder.beginComputePass();
+    fin.setPipeline(this.pipelines.finalize);
+    fin.setBindGroup(0, this.finGroups[slot]!);
+    fin.dispatchWorkgroups(1);
+    fin.end();
+  }
+
+  private encodeScalar(encoder: GPUCommandEncoder, pipeline: GPUComputePipeline): void {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, pipeline === this.pipelines.alpha ? this.alphaGroup : this.betaGroup);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+  }
+
+  private encodeIteration(
+    encoder: GPUCommandEncoder,
+    iteration: number,
+    trueResidualEvery: number,
+  ): void {
+    this.op.encodeApply(encoder, this.p, this.q);
+    this.encodeDot(encoder, this.p, this.q, 1);
+    this.encodeScalar(encoder, this.pipelines.alpha);
+
+    const ux = encoder.beginComputePass();
+    this.dispatch(ux, this.pipelines.updateX, this.updateXGroup);
+    ux.end();
+
+    if (iteration % trueResidualEvery === 0) {
+      this.op.encodeApply(encoder, this.x, this.q);
+      const tr = encoder.beginComputePass();
+      this.dispatch(tr, this.pipelines.trueResidual, this.trueResidualGroup);
+      tr.end();
+    }
+
+    const jp = encoder.beginComputePass();
+    this.dispatch(jp, this.pipelines.jacobi, this.jacobiGroup);
+    jp.end();
+
+    this.encodeDot(encoder, this.r, this.z, 4);
+    this.encodeScalar(encoder, this.pipelines.beta);
+
+    const up = encoder.beginComputePass();
+    this.dispatch(up, this.pipelines.updateP, this.updatePGroup);
+    up.end();
+  }
+
+  async solve(options: GpuPcgOptions = {}): Promise<GpuPcgResult> {
+    const maxIterations = options.maxIterations ?? 2000;
+    const tolerance = options.tolerance ?? 1e-6;
+    const chunk = options.chunk ?? 4;
+    const trueResidualEvery = options.trueResidualEvery ?? 25;
+
+    const start = this.device.createCommandEncoder();
+    const init = start.beginComputePass();
+    this.dispatch(init, this.pipelines.init, this.initGroup);
+    init.end();
+    this.encodeDot(start, this.b, this.b, 6);
+    this.encodeDot(start, this.r, this.z, 0); // initial r·z
+    this.device.queue.submit([start.finish()]);
+
+    let iterations = 0;
+    let residual = Infinity;
+    let debugScalars: number[] | undefined;
+    while (iterations < maxIterations) {
+      const encoder = this.device.createCommandEncoder();
+      const stop = Math.min(maxIterations, iterations + chunk);
+      for (let i = iterations + 1; i <= stop; i++) {
+        this.encodeIteration(encoder, i, trueResidualEvery);
+      }
+      this.op.encodeApply(encoder, this.x, this.q);
+      const tr = encoder.beginComputePass();
+      this.dispatch(tr, this.pipelines.trueResidual, this.trueResidualGroup);
+      tr.end();
+      this.encodeDot(encoder, this.r, this.r, 5);
+      this.device.queue.submit([encoder.finish()]);
+
+      const scalars = await readF32(this.device, this.scalars, 8);
+      if (!debugScalars) debugScalars = Array.from(scalars);
+      iterations = stop;
+      residual = Math.sqrt(Math.max(0, scalars[5]!) / scalars[6]!);
+      if (residual < tolerance) break;
+    }
+
+    const x = await readF32(this.device, this.x, this.n);
+    return { x, iterations, residual, converged: residual < tolerance, debugScalars };
+  }
+}

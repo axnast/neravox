@@ -9,7 +9,7 @@ code exists.
 | 0 | Scaffold + device probe | CI green, probe reports adapter and limits, Pages deploy live | **done** |
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
-| 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | planned |
+| 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | planned |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | planned |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | planned |

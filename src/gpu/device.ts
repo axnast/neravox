@@ -191,14 +191,18 @@ export function describeAdapter(adapter: AdapterInfo): string {
  * advertises. Falls back to default limits if that request is refused, and
  * falls back to a non-high-performance adapter if the first request is null.
  */
-export async function probeDevice(): Promise<ProbeResult | (ProbeFailure & { ok: false })> {
+export async function probeDevice(
+  options: { powerPreference?: GPUPowerPreference } = {},
+): Promise<ProbeResult | (ProbeFailure & { ok: false })> {
   if (typeof navigator === "undefined" || !("gpu" in navigator) || !navigator.gpu) {
     return { ok: false, code: "no-webgpu", message: "navigator.gpu is not available." };
   }
 
   let adapter: GPUAdapter | null = null;
   try {
-    adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+    adapter = await navigator.gpu.requestAdapter({
+      powerPreference: options.powerPreference ?? "high-performance",
+    });
     if (!adapter) adapter = await navigator.gpu.requestAdapter();
   } catch (error) {
     return { ok: false, code: "no-adapter", message: String(error) };

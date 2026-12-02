@@ -18,6 +18,7 @@
     "solve:2d": "node --experimental-strip-types --no-warnings src/labs/twoD/cli.ts",
     "solve:3d": "node --experimental-strip-types --no-warnings src/labs/threeD/cli.ts",
     "verify:m2": "node --experimental-strip-types --no-warnings scripts/mesh-check.mjs",
+    "gpu:test": "node scripts/gpu-test.mjs",
     "golden": "python reference/simp88.py --all",
     "probe": "node scripts/probe-device.mjs",
     "bench": "node scripts/bench-report.mjs",
