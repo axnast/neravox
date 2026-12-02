@@ -1,12 +1,13 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: REGISTERED** 2026-12-02. Not yet run.
+**Status: IN PROGRESS** 2026-12-02. G4.1 pass (so far), G4.2 fail (high contrast), G4.3/G4.4 pending sign-off, G4.5 open.
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
 to remove both. The operator hierarchy is geometric: 2:1 coarsening, trilinear
-prolongation, full-weighting restriction, rediscretised coarse stiffness with
-`k(2h) = 2·k(h)` (gate G2.5).
+prolongation, full-weighting restriction, matrix-free Galerkin coarse operator
+`A_c = R·A_f·P` (superseding the rediscretised coarse stiffness; `k(2h) = 2·k(h)`
+is still the fine-level consistency check from G2.5).
 
 ## Gates
 
