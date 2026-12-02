@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import { cantilever3D } from "../../../src/fem/problems/cantilever.ts";
+import { MultigridHierarchy } from "../../../src/solver/multigrid/hierarchy.ts";
+import { GalerkinOperator } from "../../../src/solver/multigrid/galerkin.ts";
+import { buildTransfer } from "../../../src/solver/multigrid/transfers.ts";
+import { buildMesh } from "../../../src/core/mesh.ts";
+import { nodeIndex } from "../../../src/core/grid.ts";
+import { ElementScatterOperator } from "../../../src/fem/cpu/elementScatter.ts";
+import { pcg } from "../../../src/solver/cg.ts";
+import { denseSolve } from "../../../src/solver/dense.ts";
+
+function uniform(problem: ReturnType<typeof cantilever3D>) {
+  const mg = new MultigridHierarchy(problem.mesh, problem.fixed, problem.Emin, problem.penal, problem.h);
+  mg.setDensity(new Float64Array(problem.mesh.nElem).fill(1));
+  return mg;
+}
+
+function residual(mg: MultigridHierarchy, b: Float64Array, x: Float64Array, t: Float64Array): number {
+  mg.vcycle(0, b, x);
+  mg.levels[0]!.op.apply(x, t);
+  let s = 0;
+  for (let i = 0; i < b.length; i++) {
+    const r = b[i]! - t[i]!;
+    s += r * r;
+  }
+  return Math.sqrt(s);
+}
+
+describe("multigrid transfers", () => {
+  it("reproduces a linear field on prolongation (constants and linears exact)", () => {
+    const fine = buildMesh({ nx: 8, ny: 8, nz: 8 });
+    const coarse = buildMesh({ nx: 4, ny: 4, nz: 4 });
+    const transfer = buildTransfer(fine, coarse);
+    const c = new Float64Array(transfer.coarseDof);
+    for (let k = 0; k <= coarse.nz; k++) {
+      for (let j = 0; j <= coarse.ny; j++) {
+        for (let i = 0; i <= coarse.nx; i++) {
+          const n = nodeIndex(coarse, i, j, k);
+          // Sample the fine-coordinate linear field at the coarse nodes.
+          c[3 * n] = 2 * i;
+          c[3 * n + 1] = 2 * j;
+          c[3 * n + 2] = 2 * k;
+        }
+      }
+    }
+    const f = new Float64Array(transfer.fineDof);
+    transfer.prolong(c, f);
+    for (let k = 0; k <= fine.nz; k++) {
+      for (let j = 0; j <= fine.ny; j++) {
+        for (let i = 0; i <= fine.nx; i++) {
+          const n = nodeIndex(fine, i, j, k);
+          expect(f[3 * n]!).toBeCloseTo(i, 12);
+          expect(f[3 * n + 1]!).toBeCloseTo(j, 12);
+          expect(f[3 * n + 2]!).toBeCloseTo(k, 12);
+        }
+      }
+    }
+  });
+
+  it("restriction is the scaled adjoint of prolongation (R = Pᵀ/8)", () => {
+    const fine = buildMesh({ nx: 4, ny: 4, nz: 4 });
+    const coarse = buildMesh({ nx: 2, ny: 2, nz: 2 });
+    const transfer = buildTransfer(fine, coarse);
+    // <P c, f> = 8 <c, R f> for the full-weighting pair.
+    const c = new Float64Array(transfer.coarseDof);
+    const f = new Float64Array(transfer.fineDof);
+    for (let i = 0; i < c.length; i++) c[i] = Math.sin(i * 0.3);
+    for (let i = 0; i < f.length; i++) f[i] = Math.cos(i * 0.2);
+    const pc = new Float64Array(transfer.fineDof);
+    transfer.prolong(c, pc);
+    const rf = new Float64Array(transfer.coarseDof);
+    transfer.restrict(f, rf);
+    let lhs = 0;
+    let rhs = 0;
+    for (let i = 0; i < pc.length; i++) lhs += pc[i]! * f[i]!;
+    for (let i = 0; i < rf.length; i++) rhs += c[i]! * rf[i]!;
+    expect(lhs).toBeCloseTo(8 * rhs, 10);
+  });
+});
+
+describe("Galerkin coarse operator", () => {
+  it("is symmetric and positive definite on the coarse space", () => {
+    const p = cantilever3D(8, 8, 8);
+    const mg = uniform(p);
+    const coarse = mg.levels[1]!.op as GalerkinOperator;
+    const n = coarse.nDof;
+    const m = coarse.dense();
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < i; j++) {
+        expect(Math.abs(m[i * n + j]! - m[j * n + i]!)).toBeLessThan(1e-9);
+      }
+    }
+    // SPD: xᵀ A_c x > 0 for a few random directions.
+    for (let trial = 0; trial < 5; trial++) {
+      const x = new Float64Array(n);
+      for (let i = 0; i < n; i++) x[i] = Math.sin(i * (trial + 1) * 0.7);
+      const ax = new Float64Array(n);
+      coarse.apply(x, ax);
+      let quad = 0;
+      for (let i = 0; i < n; i++) quad += x[i]! * ax[i]!;
+      expect(quad).toBeGreaterThan(0);
+    }
+  });
+
+  it("coarse operator is variationally consistent: A_c = R A_f P", () => {
+    const p = cantilever3D(4, 4, 4);
+    const mg = uniform(p);
+    const fine = mg.levels[0]!.op;
+    const coarse = mg.levels[1]!.op as GalerkinOperator;
+    const transfer = mg.levels[0]!.transfer!;
+    const n = coarse.nDof;
+    // Fixed coarse DOFs are identity rows in A_c; A_c zeroes them before P.
+    const coarseFixed = new Uint8Array(n);
+    for (let k = 0; k <= 2; k++) {
+      for (let j = 0; j <= 2; j++) {
+        for (let i = 0; i <= 2; i++) {
+          const fn = nodeIndex(p.grid, 2 * i, 2 * j, 2 * k);
+          const cn = nodeIndex(mg.levels[1]!.mesh, i, j, k);
+          for (let d = 0; d < 3; d++) coarseFixed[3 * cn + d] = p.fixed[3 * fn + d]!;
+        }
+      }
+    }
+    const x = new Float64Array(n);
+    for (let i = 0; i < n; i++) x[i] = coarseFixed[i] ? 0 : Math.cos(i * 0.4);
+    const ax = new Float64Array(n);
+    coarse.apply(x, ax);
+    const pf = new Float64Array(fine.nDof);
+    transfer.prolong(x, pf);
+    const afp = new Float64Array(fine.nDof);
+    fine.apply(pf, afp);
+    const rafp = new Float64Array(n);
+    transfer.restrict(afp, rafp);
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i < n; i++) {
+      if (coarseFixed[i]) continue;
+      num += (ax[i]! - rafp[i]!) ** 2;
+      den += rafp[i]! ** 2;
+    }
+    expect(Math.sqrt(num / den)).toBeLessThan(1e-12);
+  });
+});
+
+describe("multigrid V-cycle (G4.1)", () => {
+  it("converges with rho <= 0.20 at 32^3 on uniform density", () => {
+    const p = cantilever3D(32, 32, 32);
+    const mg = uniform(p);
+    const op = mg.levels[0]!.op;
+    const x = new Float64Array(p.mesh.nDof);
+    const t = new Float64Array(p.mesh.nDof);
+    const res: number[] = [];
+    for (let k = 1; k <= 20; k++) res.push(residual(mg, p.loads, x, t));
+    const ratios: number[] = [];
+    for (let k = 5; k <= 20; k++) {
+      if (res[k - 1]! > 1e-12 && res[k - 2]! > 1e-12) ratios.push(res[k - 1]! / res[k - 2]!);
+    }
+    const rho = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+    expect(rho).toBeLessThanOrEqual(0.2);
+  }, 600_000);
+
+  it("MG-PCG matches a dense solve on 3x3x3", () => {
+    const p = cantilever3D(3, 3, 3);
+    const mg = uniform(p);
+    const op = mg.levels[0]!.op;
+    const result = pcg(op, p.loads, mg, { tolerance: 1e-12, maxIterations: 100 });
+    expect(result.converged).toBe(true);
+    const exact = denseSolve((op as ElementScatterOperator).dense(), p.loads, p.mesh.nDof);
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i < p.mesh.nDof; i++) {
+      num += (result.x[i]! - exact[i]!) ** 2;
+      den += exact[i]! ** 2;
+    }
+    expect(Math.sqrt(num / den)).toBeLessThan(1e-9);
+  });
+});

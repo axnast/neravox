@@ -5,6 +5,7 @@ import { ElementScatterOperator } from "./cpu/elementScatter.ts";
 import { StencilFilter3D } from "./filter3d.ts";
 import type { Problem3D } from "./problems/cantilever.ts";
 import { pcg } from "../solver/cg.ts";
+import { MultigridHierarchy } from "../solver/multigrid/hierarchy.ts";
 import { ocUpdate } from "../sim/oc.ts";
 import type { IterationRecord } from "../sim/history.ts";
 
@@ -12,6 +13,8 @@ export interface Simp3dOptions {
   maxIterations?: number;
   cgTolerance?: number;
   cgMaxIterations?: number;
+  /** Use a geometric-multigrid preconditioner instead of the Jacobi diagonal. */
+  multigrid?: boolean;
   onIteration?: (record: IterationRecord, cgIterations: number) => void;
 }
 
@@ -42,6 +45,9 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
   );
   const filter = new StencilFilter3D(problem.grid, problem.rmin);
   const nElem = problem.mesh.nElem;
+  const mg = options.multigrid
+    ? new MultigridHierarchy(problem.mesh, problem.fixed, problem.Emin, problem.penal, problem.h)
+    : null;
 
   let x: Float64Array = new Float64Array(nElem).fill(problem.volfrac);
   let xPhys: Float64Array = filter.forward(x);
@@ -58,7 +64,8 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     operator.setDensity(xPhys);
     operator.diagonal(diag);
-    const solve = pcg(operator, problem.loads, diag, {
+    if (mg) mg.setDensity(xPhys);
+    const solve = pcg(operator, problem.loads, mg ?? diag, {
       maxIterations: cgMaxIterations,
       tolerance: cgTolerance,
     });

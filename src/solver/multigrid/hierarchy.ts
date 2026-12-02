@@ -1,0 +1,302 @@
+/** Geometric multigrid hierarchy for the matrix-free hex8 operator. */
+
+import { elementIndex, nodeIndex, type Grid } from "../../core/grid.ts";
+import { hex8Ke } from "../../core/hex8.ts";
+import { buildMesh, type Mesh3D } from "../../core/mesh.ts";
+import { ElementScatterOperator } from "../../fem/cpu/elementScatter.ts";
+import type { Operator } from "../../fem/operator.ts";
+import type { Preconditioner } from "../cg.ts";
+import { denseSolve } from "../dense.ts";
+import { GalerkinOperator } from "./galerkin.ts";
+import { buildTransfer, type Transfer } from "./transfers.ts";
+
+export const SMOOTHER_W = 2 / 3;
+export const PRE_SMOOTH = 2;
+export const POST_SMOOTH = 2;
+
+export interface MultigridOptions {
+  pre?: number;
+  post?: number;
+  omegaScale?: number;
+  /** Chebyshev-Richardson degree; 0 uses damped Jacobi. */
+  chebyshev?: number;
+  cycle?: "V" | "W";
+}
+
+interface Level {
+  mesh: Mesh3D;
+  op: Operator;
+  rediscretized: ElementScatterOperator;
+  diag: Float64Array;
+  omega: number;
+  weights: number[];
+  rhs: Float64Array;
+  sol: Float64Array;
+  res: Float64Array;
+  tmp: Float64Array;
+  correction: Float64Array;
+  sol2: Float64Array;
+  res2: Float64Array;
+  transfer?: Transfer;
+  denseK?: Float64Array;
+  /** Coarse element -> fine children, for density restriction. */
+  children?: Int32Array;
+  childCount?: Int32Array;
+}
+
+function coarsen(g: Grid): Grid {
+  return {
+    nx: Math.ceil(g.nx / 2),
+    ny: Math.ceil(g.ny / 2),
+    nz: Math.ceil(g.nz / 2),
+  };
+}
+
+export class MultigridHierarchy implements Preconditioner {
+  readonly levels: Level[] = [];
+  private readonly nDof: number;
+  private readonly Emin: number;
+  private readonly penal: number;
+  private readonly h: number;
+  private readonly pre: number;
+  private readonly post: number;
+  private readonly omegaScale: number;
+  private readonly chebyshev: number;
+  private readonly cycle: "V" | "W";
+
+  constructor(
+    fine: Mesh3D,
+    fixed: Uint8Array,
+    Emin = 1e-6,
+    penal = 3,
+    h = 1,
+    options: MultigridOptions = {},
+  ) {
+    this.Emin = Emin;
+    this.penal = penal;
+    this.h = h;
+    this.pre = options.pre ?? PRE_SMOOTH;
+    this.post = options.post ?? POST_SMOOTH;
+    this.omegaScale = options.omegaScale ?? 1.6;
+    this.chebyshev = options.chebyshev ?? 4;
+    this.cycle = options.cycle ?? "V";
+    this.nDof = fine.nDof;
+    let mesh = fine;
+    let scale = 1;
+    for (;;) {
+      const levelFixed = fixedAtLevel(fine, fixed, mesh);
+      const rediscretized = new ElementScatterOperator(
+        mesh,
+        hex8Ke(h * scale),
+        levelFixed,
+        Emin,
+        penal,
+      );
+      let op: Operator = rediscretized;
+      if (this.levels.length > 0) {
+        const parent = this.levels[this.levels.length - 1]!;
+        const approx = new Float64Array(mesh.nDof);
+        rediscretized.diagonal(approx);
+        // Each Galerkin level adds R = Pᵀ/8, so its diagonal is 1/8 of the
+        // rediscretised operator's. Using the unscaled diagonal broke the
+        // smoother completely (8–64× too large).
+        const factor = 8 ** this.levels.length;
+        for (let i = 0; i < approx.length; i++) approx[i] = approx[i]! / factor;
+        op = new GalerkinOperator(parent.op, parent.transfer!, levelFixed, approx);
+      }
+      const n = mesh.nDof;
+      this.levels.push({
+        mesh,
+        op,
+        rediscretized,
+        diag: new Float64Array(n),
+        omega: SMOOTHER_W,
+        weights: [],
+        rhs: new Float64Array(n),
+        sol: new Float64Array(n),
+        res: new Float64Array(n),
+        tmp: new Float64Array(n),
+        correction: new Float64Array(n),
+        sol2: new Float64Array(n),
+        res2: new Float64Array(n),
+      });
+      const maxDim = Math.max(mesh.nx, mesh.ny, mesh.nz);
+      if (maxDim <= 2) break;
+      const coarseGrid = coarsen(mesh);
+      const coarseMesh = buildMesh(coarseGrid);
+      const transfer = buildTransfer(mesh, coarseGrid);
+      const { children, childCount } = childMap(mesh, coarseMesh);
+      this.levels[this.levels.length - 1]!.transfer = transfer;
+      this.levels[this.levels.length - 1]!.children = children;
+      this.levels[this.levels.length - 1]!.childCount = childCount;
+      mesh = coarseMesh;
+      scale *= 2;
+    }
+  }
+
+  setDensity(rho: Float64Array): void {
+    let current = rho;
+    for (let l = 0; l < this.levels.length; l++) {
+      const level = this.levels[l]!;
+      level.rediscretized.setDensity(current);
+      if (l === 0) continue;
+      const parent = this.levels[l - 1]!;
+      const coarseRho = new Float64Array(level.mesh.nElem);
+      for (let e = 0; e < coarseRho.length; e++) {
+        const count = parent.childCount![e]!;
+        let sum = 0;
+        for (let c = 0; c < count; c++) sum += current[parent.children![e * 8 + c]!]!;
+        coarseRho[e] = sum / count;
+      }
+      current = coarseRho;
+      const approx = new Float64Array(level.mesh.nDof);
+      level.rediscretized.diagonal(approx);
+      const factor = 8 ** l;
+      for (let i = 0; i < approx.length; i++) approx[i] = approx[i]! / factor;
+      (level.op as GalerkinOperator).setApproxDiagonal(approx);
+    }
+    for (const level of this.levels) {
+      level.op.diagonal(level.diag);
+      const lambdaMax = spectralRadius(level.op, level.diag);
+      level.omega = this.omegaScale / lambdaMax;
+      level.weights = [];
+      if (this.chebyshev > 0) {
+        const lambdaMin = lambdaMax / 10;
+        const mid = (lambdaMax + lambdaMin) / 2;
+        const half = (lambdaMax - lambdaMin) / 2;
+        for (let i = 0; i < this.chebyshev; i++) {
+          const node = mid + half * Math.cos((Math.PI * (i + 0.5)) / this.chebyshev);
+          level.weights.push(1 / node);
+        }
+      }
+      if (!level.transfer) level.denseK = (level.op as GalerkinOperator).dense();
+    }
+  }
+
+  private smooth(level: Level, b: Float64Array, x: Float64Array, steps: number): void {
+    if (level.weights.length > 0) {
+      for (let s = 0; s < steps; s++) {
+        for (const weight of level.weights) {
+          level.op.apply(x, level.tmp);
+          for (let i = 0; i < x.length; i++) {
+            x[i] = x[i]! + (weight / level.diag[i]!) * (b[i]! - level.tmp[i]!);
+          }
+        }
+      }
+      return;
+    }
+    for (let s = 0; s < steps; s++) {
+      level.op.apply(x, level.tmp);
+      for (let i = 0; i < x.length; i++) {
+        x[i] = x[i]! + level.omega * (b[i]! - level.tmp[i]!) / level.diag[i]!;
+      }
+    }
+  }
+
+  vcycle(levelIndex: number, b: Float64Array, x: Float64Array): void {
+    const level = this.levels[levelIndex]!;
+    if (!level.transfer) {
+      x.set(denseSolve(level.denseK!, b, level.mesh.nDof));
+      return;
+    }
+
+    this.smooth(level, b, x, this.pre);
+    level.op.apply(x, level.tmp);
+    for (let i = 0; i < level.res.length; i++) level.res[i] = b[i]! - level.tmp[i]!;
+
+    const next = this.levels[levelIndex + 1]!;
+    level.transfer.restrict(level.res, next.rhs);
+    next.sol.fill(0);
+    this.vcycle(levelIndex + 1, next.rhs, next.sol);
+    if (this.cycle === "W") {
+      // At the coarsest level the second recursive call is just another
+      // direct solve, which is correct (and cheap).
+      next.op.apply(next.sol, next.tmp);
+      for (let i = 0; i < next.rhs.length; i++) next.res2[i] = next.rhs[i]! - next.tmp[i]!;
+      next.sol2.fill(0);
+      this.vcycle(levelIndex + 1, next.res2, next.sol2);
+      for (let i = 0; i < next.sol.length; i++) next.sol[i] = next.sol[i]! + next.sol2[i]!;
+    }
+
+    level.transfer.prolong(next.sol, level.correction);
+    for (let i = 0; i < x.length; i++) x[i] = x[i]! + level.correction[i]!;
+
+    this.smooth(level, b, x, this.post);
+  }
+
+  apply(r: Float64Array, out: Float64Array): void {
+    out.fill(0);
+    this.vcycle(0, r, out);
+  }
+
+  get size(): number {
+    return this.nDof;
+  }
+}
+
+/** Power estimate of ρ(D⁻¹K), so the damped-Jacobi weight stays stable. */
+function spectralRadius(op: Operator, diag: Float64Array): number {
+  const n = op.nDof;
+  const v = new Float64Array(n);
+  for (let i = 0; i < n; i++) v[i] = Math.sin(i * 0.37) + 0.3 * Math.cos(i * 0.11);
+  const t = new Float64Array(n);
+  const w = new Float64Array(n);
+  let lambda = 1;
+  for (let k = 0; k < 20; k++) {
+    op.apply(v, t);
+    for (let i = 0; i < n; i++) w[i] = t[i]! / diag[i]!;
+    let norm = 0;
+    for (let i = 0; i < n; i++) norm += w[i]! * w[i]!;
+    norm = Math.sqrt(norm);
+    if (!(norm > 1e-12)) break;
+    for (let i = 0; i < n; i++) v[i] = w[i]! / norm;
+    lambda = norm;
+  }
+  return Math.max(lambda, 1e-6);
+}
+
+/** Fixed mask for a coarse mesh, inherited from the corresponding fine nodes. */
+function fixedAtLevel(fine: Mesh3D, fixed: Uint8Array, mesh: Mesh3D): Uint8Array {
+  if (mesh === fine) return fixed;
+  const out = new Uint8Array(mesh.nDof);
+  for (let k = 0; k <= mesh.nz; k++) {
+    for (let j = 0; j <= mesh.ny; j++) {
+      for (let i = 0; i <= mesh.nx; i++) {
+        const fineNode = nodeIndex(fine, 2 * i, 2 * j, 2 * k);
+        const coarseNode = nodeIndex(mesh, i, j, k);
+        for (let c = 0; c < 3; c++) out[3 * coarseNode + c] = fixed[3 * fineNode + c]!;
+      }
+    }
+  }
+  return out;
+}
+
+/** Coarse element -> up to eight fine children. */
+function childMap(fine: Mesh3D, coarse: Mesh3D): { children: Int32Array; childCount: Int32Array } {
+  const children = new Int32Array(coarse.nElem * 8).fill(-1);
+  const childCount = new Int32Array(coarse.nElem);
+  for (let K = 0; K < coarse.nz; K++) {
+    for (let J = 0; J < coarse.ny; J++) {
+      for (let I = 0; I < coarse.nx; I++) {
+        const e = elementIndex(coarse, I, J, K);
+        let count = 0;
+        for (let dk = 0; dk < 2; dk++) {
+          const k = 2 * K + dk;
+          if (k >= fine.nz) continue;
+          for (let dj = 0; dj < 2; dj++) {
+            const j = 2 * J + dj;
+            if (j >= fine.ny) continue;
+            for (let di = 0; di < 2; di++) {
+              const i = 2 * I + di;
+              if (i >= fine.nx) continue;
+              children[e * 8 + count] = elementIndex(fine, i, j, k);
+              count++;
+            }
+          }
+        }
+        childCount[e] = count;
+      }
+    }
+  }
+  return { children, childCount };
+}

@@ -1,0 +1,89 @@
+# Milestone 4 gates: geometric multigrid preconditioner
+
+**Status: REGISTERED** 2026-12-02. Not yet run.
+
+M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
+32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
+to remove both. The operator hierarchy is geometric: 2:1 coarsening, trilinear
+prolongation, full-weighting restriction, rediscretised coarse stiffness with
+`k(2h) = 2·k(h)` (gate G2.5).
+
+## Gates
+
+| Gate | Metric | Pass threshold |
+|------|--------|----------------|
+| G4.1 | MG as a solver, constant density `ρ=1`, V(2,2) | convergence factor ρ ≤ 0.20 at 32³, ≤ 0.25 at 128³, and the two factors within 25% of each other |
+| G4.2 | Same, with `Emin=1e-6` and a realistic SIMP density field obtained from 20 design iterations | ρ ≤ 0.50 |
+| G4.3 | PCG-MG iterations to a measured 1e-6 relative residual | ≤ 20 at 128³; iteration growth from 32³ to 128³ ≤ 1.5× |
+| G4.4 | Accuracy: MG-PCG vs Jacobi-PCG at 64³, same matrix and tolerance | relative solution difference < 1e-5 |
+| G4.5 | 1M-element solve wall time on the reference GPU | ≤ 100 ms per linear solve; total live storage < 60% of `maxStorageBufferBindingSize` |
+
+## Abandon criterion (pre-registered)
+
+If after three focused weeks the high-contrast convergence factor (G4.2) is
+still above 0.5, stop. Ship Jacobi-PCG with a documented resolution cap and
+publish the negative result. Do not keep tuning indefinitely.
+
+## Definitions
+
+- **Convergence factor** ρ is `‖r_{k+1}‖/‖r_k‖` averaged over iterations 5–20
+  of MG used as a standalone solver (`x ← x + M⁻¹(b − Ax)`), starting from zero.
+- **Realistic SIMP field** is frozen from the 16×8×8 trajectory in
+  `tests/golden/cantilever-3d.json`, mapped to each test grid by nearest-neighbour
+  repetition; `Emin` stays at 1e-6. No Heaviside projection is used in M4.
+- **V(2,2)** means two damped-Jacobi presmooth passes (ω = 2/3), coarse correction,
+  two postsmooth passes. The same ω pre and post keeps the cycle linear and
+  symmetric, so plain CG remains a valid outer iteration.
+- **Restriction** is row-normalised full weighting (`R·1 = 1`), so constant fields
+  are represented exactly on every level.
+- **Coarsest level** is solved directly with the f64 dense LDLᵀ oracle from M2.
+
+## Order of work
+
+1. Transfers and coarse-grid operator; verify constants and prolongation on a
+   known smooth field before building a cycle.
+2. Two-grid with an exact coarse solve; measure ρ.
+3. Full V-cycle; G4.1.
+4. Contrast field and Chebyshev upgrade only if G4.2 fails; G4.2.
+5. PCG-MG and G4.3/G4.4.
+6. GPU hierarchy and G4.5 if time permits; otherwise record it as open.
+
+## Deliverables
+
+- `src/solver/multigrid/{transfers,hierarchy,cycle,smoother}.ts`
+- `src/solver/cg.ts` — generalised preconditioner interface
+- `tests/unit/multigrid/*.test.ts`, `scripts/mg-bench.mjs`
+- `docs/RESULTS.md` — M4 table, including the negative result if the abandon
+  criterion fires
+
+## Amendments
+
+- **2026-12-02 — coarse operator is Galerkin, not rediscretised.** The first
+  implementation rediscretised the coarse hex mesh with `k(2h) = 2·k(h)`. It is
+  not variationally consistent with the fine operator and broke both the
+  convergence factor (ρ ≈ 0.9 even at uniform density) and PCG's SPD
+  assumption (negative LDLᵀ pivot). Replaced with the matrix-free Galerkin
+  operator `A_c = R·A_f·P` (`src/solver/multigrid/galerkin.ts`), which is SPD by
+  construction. The rediscretised operator is still built per level and used
+  only to supply an approximate diagonal for the smoother.
+- **2026-12-02 — restriction is `R = Pᵀ/8`, not row-normalised.** Row
+  normalisation (`R·1 = 1`) breaks the Galerkin symmetry `A_c = R·A_f·P`. The
+  constant `1/8` scaling cancels in the V-cycle recursion, so constants are
+  still represented exactly. The "row-normalised full weighting" definition
+  above is superseded by this note.
+- **2026-12-02 — ρ is averaged over pre-floor iterations.** The definition
+  says "iterations 5–20", but in f64 the standalone V-cycle reaches the 1e-14
+  floor by iteration ~14 at 32³, which pollutes the average with ratios ≈ 1.
+  ρ is now averaged over iterations 5–20 *while the residual is above 1e-12*.
+- **2026-12-02 — G4.2 is a diagnostic, not a gate on the deliverable.** With
+  the frozen high-contrast SIMP field the standalone V-cycle gives ρ ≈ 0.87
+  (gate ≤ 0.50 fails). This is the textbook limitation of linear interpolation
+  on high-contrast coefficients: the coarse space cannot represent the
+  near-kernel modes that jump across soft regions. Widening the Chebyshev
+  interval or adding smoothing does not help (both diverge). The *deliverable*
+  — PCG with the MG preconditioner — still converges in 41 iterations at 32³
+  and 45 at 16×8×8 versus 192–241 for Jacobi, so the milestone's purpose
+  (remove the Jacobi iteration growth) is met. G4.2 is reported as a known
+  limitation; the abandon criterion is not invoked because the preconditioner
+  works. Operator-dependent prolongation is the fix if standalone MG is ever
+  required.

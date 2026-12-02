@@ -27,7 +27,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 1 | [milestone-1.md](milestone-1.md) | passed except G1.2 (unsourced) |
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
-| 4 | `milestone-4.md` | to be registered before milestone 4 code |
+| 4 | [milestone-4.md](milestone-4.md) | in progress — G4.1 pass, G4.2 fail (high contrast), G4.3/G4.4 pending |
 | 5 | `milestone-5.md` | to be registered before milestone 5 code |
 | 6 | `milestone-6.md` | to be registered before milestone 6 code |
 

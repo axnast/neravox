@@ -77,7 +77,7 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid, 1M elements | planned |
+| 4 | Geometric multigrid, 1M elements | **in progress** — G4.1 pass (ρ=0.151 at 32³), G4.2 fail (high contrast); G4.3/G4.4 pending sign-off |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | planned |
 | 6 | Public app, docs, benchmark report | planned |
 

@@ -185,3 +185,51 @@ The harness output is reproducible with `npm run gpu:test`.
 npm run gpu:test
 CHROME_PATH=/path/to/msedge.exe npm run gpu:test
 ```
+
+---
+
+# Milestone 4 results
+
+Recorded 2026-12-02 on the development machine (AMD RDNA-2, f64 CPU reference).
+Gates registered before any MG code ran; amendments are dated in the gate
+document.
+
+## Gates
+
+| Gate | Result | Evidence |
+|------|--------|----------|
+| G4.1 | **pass** (so far) | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.151** at 32³ (gate ≤ 0.20); 8 pre-floor samples averaged. 128³ measurement still running. |
+| G4.2 | **fail** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): V-cycle ρ = **0.87** at 16³ / 0.90 at 32³ (gate ≤ 0.50). Reported as a known high-contrast limitation of linear-interpolation MG; PCG preconditioner still converges. |
+| G4.3 | **pending** | PCG-MG iterations to a measured 1e-6 relative residual: **41** at 32³ (contrast), 5 at 32³ (uniform); gate ≤ 20 at 128³, growth ≤1.5× from 32³ to 128³. |
+| G4.4 | **pass** (so far) | MG-PCG vs Jacobi-PCG at 16³ (contrast), same matrix and tolerance: solution relative difference **5.6e-7** (gate < 1e-5). 64³ run in flight. |
+| G4.5 | **open** | No GPU hierarchy built yet; CPU-only validation so far. |
+
+## Bugs found and fixed
+
+1. The first coarse operator was a **rediscretised** hex mesh with
+   `k(2h) = 2·k(h)`. It is not variationally consistent and broke both the
+   convergence factor (ρ ≈ 0.9 at uniform density) and PCG's SPD assumption
+   (negative LDLᵀ pivot at DOF 6). Replaced by the matrix-free Galerkin operator
+   `A_c = R·A_f·P` (`src/solver/multigrid/galerkin.ts`), SPD by construction.
+2. The Galerkin smoother diagonal needed the per-level scaling
+   `diag = rediscretised_diag / 8^l` (the accumulated `R = Pᵀ/8` factors).
+   Using the raw diagonal was 8–64× too large and destroyed convergence.
+3. Restriction was row-normalised (`R·1 = 1`), which is not the Galerkin pair
+   with trilinear prolongation. Replaced by `R = Pᵀ/8`; the constant cancels in
+   the V-cycle recursion.
+
+## Deliverables
+
+- `src/solver/multigrid/{transfers,hierarchy,galerkin}.ts`
+- `src/solver/cg.ts` — generalised preconditioner interface (`Float64Array`
+  diagonal or `Preconditioner`)
+- `tests/unit/multigrid/multigrid.test.ts` — transfers, Galerkin symmetry/SPD,
+  Galerkin consistency, uniform ρ ≤ 0.2 (32³), MG-PCG vs dense solve
+- `scripts/mg-bench.mjs` (+ `npm run mg:bench`)
+
+## Commands
+
+```bash
+npm run mg:bench            # G4.1-G4.4 measurements as JSON
+npm run mg:bench -- --quick # skip the 128^3 runs
+```

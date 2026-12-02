@@ -2,6 +2,11 @@
 
 import { dot, norm, type Operator } from "../fem/operator.ts";
 
+/** Either a Jacobi diagonal or a full operator (e.g. a multigrid V-cycle). */
+export interface Preconditioner {
+  apply(r: Float64Array, out: Float64Array): void;
+}
+
 export interface PcgOptions {
   maxIterations?: number;
   tolerance?: number;
@@ -20,7 +25,7 @@ export interface PcgResult {
 export function pcg(
   op: Operator,
   b: Float64Array,
-  diag: Float64Array,
+  pre: Float64Array | Preconditioner,
   options: PcgOptions = {},
 ): PcgResult {
   const maxIterations = options.maxIterations ?? 2000;
@@ -34,7 +39,15 @@ export function pcg(
   const q = new Float64Array(n);
   const kp = new Float64Array(n);
 
-  for (let i = 0; i < n; i++) z[i] = r[i]! / diag[i]!;
+  const diagonal = pre instanceof Float64Array ? pre : null;
+  const applyPre = (): void => {
+    if (diagonal) {
+      for (let i = 0; i < n; i++) z[i] = r[i]! / diagonal[i]!;
+    } else {
+      (pre as Preconditioner).apply(r, z);
+    }
+  };
+  applyPre();
   p.set(z);
   let rz = dot(r, z);
   const normB = norm(b);
@@ -62,7 +75,7 @@ export function pcg(
       converged = true;
       break;
     }
-    for (let i = 0; i < n; i++) z[i] = r[i]! / diag[i]!;
+    applyPre();
     const rzNew = dot(r, z);
     const beta = rzNew / rz;
     for (let i = 0; i < n; i++) p[i] = z[i]! + beta * p[i]!;

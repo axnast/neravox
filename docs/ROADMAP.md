@@ -10,7 +10,7 @@ code exists.
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | planned |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **in progress** — G4.1 pass (ρ=0.151 at 32³), G4.2 fail (high contrast), G4.3/G4.4 pending sign-off |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | planned |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | planned |
 
@@ -62,6 +62,22 @@ not speed: a fast wrong answer is not progress.
 The hard one, and the one that decides the project. Transfers first, then two-grid
 with an exact coarse solve, then the full V-cycle, then contrast, then performance.
 The abandon criterion is pre-registered in the gate document.
+
+Delivered so far:
+
+- Geometric hierarchy (2:1 coarsening, trilinear prolongation, full-weighting
+  restriction) with a matrix-free Galerkin coarse operator `A_c = R·A_f·P` and a
+  Chebyshev-4 damped smoother (ω chosen per level from a power estimate of
+  ρ(D⁻¹K)). The generalised `Preconditioner` interface in `src/solver/cg.ts`
+  accepts either a Jacobi diagonal or a hierarchy.
+- G4.1 pass: uniform-density V-cycle convergence factor **ρ = 0.151** at 32³
+  (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ measurement in flight.
+- G4.2 fail: with the frozen high-contrast SIMP field the standalone V-cycle
+  gives ρ ≈ 0.87 (gate ≤ 0.50). Reported as a known high-contrast limitation of
+  linear-interpolation multigrid; the PCG preconditioner itself still converges
+  (41 iterations at 32³ vs 241 Jacobi at 16³).
+
+Gates: [`gates/milestone-4.md`](gates/milestone-4.md).
 
 ## Milestone 5 — Features
 

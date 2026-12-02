@@ -23,10 +23,12 @@ const iterations = Number(option("iterations", "100"));
 const volfrac = Number(option("volfrac", "0.3"));
 const h = Number(option("h", "1"));
 const asJson = argv.includes("--json");
+const multigrid = argv.includes("--multigrid");
 
 const problem = cantilever3D(nx, ny, nz, volfrac, h);
 const result = optimize3d(problem, {
   maxIterations: iterations,
+  multigrid,
   onIteration: (record, cg) => {
     if (asJson) return;
     console.log(
@@ -48,6 +50,7 @@ const payload = JSON.stringify({
   cgIterations: result.cgIterations,
   converged: result.converged,
   ms: result.ms,
+  multigrid,
   history: result.history,
   density: Array.from(result.density),
 });
