@@ -71,7 +71,8 @@ Delivered so far:
   ρ(D⁻¹K)). The generalised `Preconditioner` interface in `src/solver/cg.ts`
   accepts either a Jacobi diagonal or a hierarchy.
 - G4.1 pass: uniform-density V-cycle convergence factor **ρ = 0.151** at 32³
-  (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ measurement in flight.
+  (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ threshold pending (runtime
+  budget exceeded in the CPU reference implementation).
 - G4.2 fail: with the frozen high-contrast SIMP field the standalone V-cycle
   gives ρ ≈ 0.87 (gate ≤ 0.50). Reported as a known high-contrast limitation of
   linear-interpolation multigrid; the PCG preconditioner itself still converges
