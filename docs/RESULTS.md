@@ -199,10 +199,37 @@ document.
 | Gate | Result | Evidence |
 |------|--------|----------|
 | G4.1 | **pass** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.151** at 32³ (gate ≤ 0.20); 8 pre-floor samples averaged. The 128³ measurement exceeded the practical runtime budget and is pending; G4.1's dev-grid criterion is met. |
-| G4.2 | **fail** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): V-cycle ρ = **0.87** at 16³ / 0.90 at 32³ (gate ≤ 0.50). Reported as a known high-contrast limitation of linear-interpolation MG; PCG preconditioner still converges. |
+| G4.2 | **fail** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): V-cycle ρ = **0.87** at 16³ / 0.90 at 32³ (gate ≤ 0.50). Reported as a known high-contrast limitation of linear-interpolation MG; PCG preconditioner still converges. Smoothed prolongation was tried and rejected — see below. |
 | G4.3 | **pending** | PCG-MG iterations to a measured 1e-6 relative residual: **5** at 32³ (uniform), **41** at 32³ (contrast); gate ≤ 20 at 128³, growth ≤1.5× from 32³ to 128³ (128³ measurement over runtime budget, pending). |
 | G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **3.69e-7** (gate < 1e-5); MG 89 iters vs Jacobi 971 iters, both ≈9.5e-7 residual. |
 | G4.5 | **open** | No GPU hierarchy built yet; CPU-only validation so far. |
+
+## G4.2 follow-up: smoothed prolongation (2026-12-03)
+
+The textbook fix for high-contrast multigrid is operator-dependent interpolation,
+`P_s = (I − ωD⁻¹A)ᵏP`, with the coarse operator rebuilt as `A_c = R_s·A·P_s`. It was
+implemented in a scratch harness (not merged) and measured on the frozen contrast
+field at 16³, with the correct per-level rebuild and Dirichlet rows masked out of
+the smoothing:
+
+| Configuration | Two-grid ρ (exact coarse solve) | Full V-cycle ρ | Cost per cycle |
+|---|---|---|---|
+| k=0 (shipped) | 0.52 | 0.857 | 1.0× |
+| k=1, V(2,2) | **0.44** | 0.846 | 4.7× |
+| k=2, V(2,2) | 0.43 | 0.836 | 11.8× |
+| k=2, V(4,4) | **0.26** | — | — |
+
+It fixes the top-level two-grid factor and the gate would pass in a two-grid
+setting, but it does not move the multilevel V-cycle, and in a matrix-free Galerkin
+hierarchy every smoothing step is inside the coarse operator's `apply`, so cost
+multiplies down the levels. The residual slow modes live below the top level. Not
+adopted; the negative result is recorded in the gate amendment log.
+
+Separately, the Galerkin smoother diagonal `rediscretised/8ˡ` is a poor
+approximation under contrast (level-1 exact/approx ratio mean **3083×**, max
+4.5e5×). Substituting exact diagonals moves ρ 0.87 → 0.79 — a real but insufficient
+effect, and exact diagonals cost one operator apply per coarse column. Left as a
+known approximation; it does not change the G4.2 conclusion.
 
 ## Bugs found and fixed
 

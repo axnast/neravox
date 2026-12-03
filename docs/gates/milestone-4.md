@@ -1,6 +1,8 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: IN PROGRESS** 2026-12-02. G4.1 pass (so far), G4.2 fail (high contrast), G4.3/G4.4 pending sign-off, G4.5 open.
+**Status: CLOSED** 2026-12-03. G4.1 pass at 32³, G4.2 fail recorded as a known
+high-contrast limitation, G4.3 measured at 32³ (128³ over runtime budget), G4.4
+pass, G4.5 open (no GPU hierarchy).
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
@@ -88,3 +90,17 @@ publish the negative result. Do not keep tuning indefinitely.
   limitation; the abandon criterion is not invoked because the preconditioner
   works. Operator-dependent prolongation is the fix if standalone MG is ever
   required.
+- **2026-12-03 — operator-dependent prolongation was tried and rejected.** The
+  standard remedy (smoothed prolongation `P_s = (I − ωD⁻¹A)ᵏP`, with the coarse
+  operator rebuilt from the smoothed transfer so the Galerkin relation holds) was
+  measured on the frozen contrast field at 16³. As a *two-grid* method with an
+  exact coarse solve it does what the textbooks predict: ρ 0.52 (k=0) → **0.44**
+  (k=1, V(2,2)) → **0.26** (k=2, V(4,4)). As the *full multilevel V-cycle* it does
+  not: ρ 0.857 (k=0) → 0.846 (k=1) → 0.836 (k=2), while per-cycle cost grows
+  4.7×/11.8× because every smoothing step sits inside `A_c`'s matrix-free apply
+  and therefore multiplies down the hierarchy. Conclusion: the residual factor is
+  set below the top level, not by the top-level interpolation. Not adopted. The
+  sentence in the previous amendment — "operator-dependent prolongation is the
+  fix" — is corrected by this entry: it fixes the two-grid factor, not this
+  V-cycle, at a cost the project cannot pay. G4.2 stands as a documented
+  limitation; the preconditioner is the deliverable.

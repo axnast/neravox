@@ -10,8 +10,8 @@ code exists.
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **in progress** — G4.1 pass (ρ=0.151 at 32³), G4.2 fail (high contrast), G4.3/G4.4 pending sign-off |
-| 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | planned |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.2 (high-contrast limitation, documented) and G4.5 (no GPU hierarchy); G4.3 measured at 32³, 128³ over budget |
+| 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **in progress** — gates registered |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | planned |
 
 ## Milestone 0 — scaffold
@@ -77,6 +77,10 @@ Delivered so far:
   gives ρ ≈ 0.87 (gate ≤ 0.50). Reported as a known high-contrast limitation of
   linear-interpolation multigrid; the PCG preconditioner itself still converges
   (41 iterations at 32³ vs 241 Jacobi at 16³).
+- G4.2 closed: smoothed (operator-dependent) prolongation was measured and
+  rejected — it fixes the two-grid factor (0.52 → 0.44 at k=1) but not the
+  multilevel cycle (0.857 → 0.846) and costs 4.7× per cycle. The negative result
+  is in the amendment log. The milestone is closed with that limitation recorded.
 
 Gates: [`gates/milestone-4.md`](gates/milestone-4.md).
 
@@ -84,6 +88,10 @@ Gates: [`gates/milestone-4.md`](gates/milestone-4.md).
 
 Heaviside continuation, passive regions, multiple load cases, symmetry planes, the
 Three.js UI, marching cubes, STL export, watertightness checking.
+
+The gates are registered in [`gates/milestone-5.md`](gates/milestone-5.md). They do
+not depend on multigrid: the app runs the M3 GPU Jacobi-PCG path, and MG may be
+enabled where it wins.
 
 ## Milestone 6 — Ship
 

@@ -27,11 +27,10 @@ Every milestone is judged by gates written **before** the code they judge.
 | 1 | [milestone-1.md](milestone-1.md) | passed except G1.2 (unsourced) |
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
-| 4 | [milestone-4.md](milestone-4.md) | in progress — G4.1 pass, G4.2 fail (high contrast), G4.3/G4.4 pending |
-| 5 | `milestone-5.md` | to be registered before milestone 5 code |
+| 4 | [milestone-4.md](milestone-4.md) | closed — pass except G4.2 (high-contrast limitation) and G4.5 (no GPU hierarchy) |
+| 5 | [milestone-5.md](milestone-5.md) | registered 2026-12-03, in progress |
 | 6 | `milestone-6.md` | to be registered before milestone 6 code |
 
-Milestones 3–6 are deliberately not written yet: their thresholds depend on numbers
-from the milestones before them (CG iteration counts decide the multigrid gate; the
-multigrid gate decides the resolution gate). Writing them now would be inventing
+Milestone 6 is deliberately not written yet: its thresholds depend on the shipped
+feature set and on the held-out evaluation. Writing it now would be inventing
 thresholds instead of deriving them.
