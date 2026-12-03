@@ -31,6 +31,12 @@ measured, not asserted, and every number is recorded with the same
 - **β-continuation** runs β = 1, 2, 4, 8, 16, 32 with a fixed number of design
   iterations per β (registered in the implementation, not tuned per result), then
   reports the final design. `η = 0.5` unless a gate says otherwise.
+  *Registered 2026-12-03, before the G5.1 measurement:* 12 design iterations per β
+  (72 total), volume-enforced on the projected field to 1e-4 relative, a move
+  limit of `min(0.2, 1/β)` because the projection's transition band is ≈ 2/β wide
+  in the filtered density and a larger move can flip an element between void and
+  solid in one step, and a 0.5 relaxation on the OC step for the same reason.
+  These are dev-set tuning parameters; the gate threshold is unchanged.
 - **Volume error** is `|Σρ̃/N − volfrac|`, with `volfrac = 0.3` on every M5 test.
 - **Worst-case compliance** of a design over three loads is `max_j c_j`;
   single-load designs are optimized against one `j` and evaluated against all

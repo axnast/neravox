@@ -5,6 +5,8 @@ export interface IterationRecord {
   change: number;
   lambda: number;
   bisections: number;
+  /** β of the projection used for this iteration, when projecting. */
+  beta?: number;
 }
 
 export interface Trajectory {

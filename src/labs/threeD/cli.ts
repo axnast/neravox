@@ -24,11 +24,15 @@ const volfrac = Number(option("volfrac", "0.3"));
 const h = Number(option("h", "1"));
 const asJson = argv.includes("--json");
 const multigrid = argv.includes("--multigrid");
+const project = argv.includes("--project");
+const betas = option("betas", "1,2,4,8,16,32").split(",").map(Number);
+const iterationsPerBeta = Number(option("iters-per-beta", "10"));
 
 const problem = cantilever3D(nx, ny, nz, volfrac, h);
 const result = optimize3d(problem, {
   maxIterations: iterations,
   multigrid,
+  projection: project ? { betas, iterationsPerBeta } : undefined,
   onIteration: (record, cg) => {
     if (asJson) return;
     console.log(
@@ -36,10 +40,15 @@ const result = optimize3d(problem, {
         ` Obj.:${record.compliance.toFixed(4).padStart(12)}` +
         ` Vol.:${record.volume.toFixed(3).padStart(7)}` +
         ` ch.:${record.change.toFixed(3).padStart(7)}` +
-        ` CG:${String(cg).padStart(5)}`,
+        ` CG:${String(cg).padStart(5)}` +
+        (record.beta ? ` β:${String(record.beta).padStart(3)}` : ""),
     );
   },
 });
+
+let gray = 0;
+for (const r of result.density) if (r > 0.1 && r < 0.9) gray++;
+gray /= result.density.length;
 
 const payload = JSON.stringify({
   grid: [nx, ny, nz],
@@ -47,10 +56,12 @@ const payload = JSON.stringify({
   iterations: result.history.length,
   compliance: result.compliance,
   volume: result.volume,
+  grayness: gray,
   cgIterations: result.cgIterations,
   converged: result.converged,
   ms: result.ms,
   multigrid,
+  projection: project ? { betas, iterationsPerBeta } : null,
   history: result.history,
   density: Array.from(result.density),
 });
@@ -63,6 +74,6 @@ if (asJson) {
   console.log(
     `\n${nx}x${ny}x${nz}: ${result.history.length} iterations, ` +
       `c=${result.compliance.toFixed(6)}, volume=${result.volume.toFixed(6)}, ` +
-      `CG=${result.cgIterations}, ${result.ms} ms`,
+      `gray=${gray.toFixed(4)}, CG=${result.cgIterations}, ${result.ms} ms`,
   );
 }

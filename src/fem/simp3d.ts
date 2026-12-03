@@ -1,13 +1,25 @@
 /** 3D SIMP driver: matrix-free PCG + density filter + shared OC update. */
 
 import { hex8Ke, sparseKe } from "../core/hex8.ts";
+import { MOVE_LIMIT } from "../core/constants.ts";
 import { ElementScatterOperator } from "./cpu/elementScatter.ts";
 import { StencilFilter3D } from "./filter3d.ts";
 import type { Problem3D } from "./problems/cantilever.ts";
 import { pcg } from "../solver/cg.ts";
 import { MultigridHierarchy } from "../solver/multigrid/hierarchy.ts";
 import { ocUpdate } from "../sim/oc.ts";
+import { betaAt, CONTINUATION_BETAS, heaviside, type Projection } from "../sim/heaviside.ts";
+import { applyPassive, applyPassiveDesign, checkPassiveVolume, type PassiveMask } from "../sim/passive.ts";
+import { applySymmetry, type Axis } from "../sim/symmetry.ts";
 import type { IterationRecord } from "../sim/history.ts";
+
+export interface ProjectionOptions {
+  /** β schedule; defaults to the registered G5.1 continuation. */
+  betas?: readonly number[];
+  /** Design iterations per β. */
+  iterationsPerBeta?: number;
+  eta?: number;
+}
 
 export interface Simp3dOptions {
   maxIterations?: number;
@@ -15,6 +27,14 @@ export interface Simp3dOptions {
   cgMaxIterations?: number;
   /** Use a geometric-multigrid preconditioner instead of the Jacobi diagonal. */
   multigrid?: boolean;
+  /** Heaviside projection with β-continuation. Omit for the unprojected run. */
+  projection?: ProjectionOptions;
+  /** Passive regions, applied to the physical field after projection. */
+  passive?: PassiveMask;
+  /** Symmetry planes, mirrored into the design variables before filtering. */
+  symmetry?: readonly Axis[];
+  /** Additional right-hand sides; the objective is the sum over all cases. */
+  loadCases?: readonly Float64Array[];
   onIteration?: (record: IterationRecord, cgIterations: number) => void;
 }
 
@@ -22,11 +42,64 @@ export interface Simp3dResult {
   history: IterationRecord[];
   density: Float64Array;
   compliance: number;
+  /** Per-load-case compliance of the returned design, when `loadCases` is set. */
+  caseCompliances?: number[];
   volume: number;
   cgIterations: number;
   converged: boolean;
   ms: number;
   operator: ElementScatterOperator;
+}
+
+/** uᵀ k_e u for every element, into `out`. */
+function elementEnergies(
+  mesh: Problem3D["mesh"],
+  sk: ReturnType<typeof sparseKe>,
+  u: Float64Array,
+  out: Float64Array,
+  tmp: Float64Array,
+): void {
+  for (let e = 0; e < mesh.nElem; e++) {
+    const base = e * 24;
+    tmp.fill(0);
+    for (let n = 0; n < sk.values.length; n++) {
+      const row = sk.rows[n]!;
+      tmp[row] = tmp[row]! + sk.values[n]! * u[mesh.edof[base + sk.cols[n]!]!]!;
+    }
+    let energy = 0;
+    for (let a = 0; a < 24; a++) energy += tmp[a]! * u[mesh.edof[base + a]!]!;
+    out[e] = out[e]! + energy;
+  }
+}
+
+/**
+ * Compliance of a finished design under each load case. Used to score a design
+ * against cases it was not optimised for (G5.3).
+ */
+export function evaluateCompliance(
+  problem: Problem3D,
+  density: Float64Array,
+  loadCases: readonly Float64Array[],
+): number[] {
+  const sk = sparseKe(hex8Ke(problem.h, problem.nu));
+  const operator = new ElementScatterOperator(problem.mesh, hex8Ke(problem.h, problem.nu), problem.fixed, problem.Emin, problem.penal);
+  operator.setDensity(density);
+  const diag = new Float64Array(problem.mesh.nDof);
+  operator.diagonal(diag);
+  const ce = new Float64Array(problem.mesh.nElem);
+  const tmp = new Float64Array(24);
+  return loadCases.map((load) => {
+    const solve = pcg(operator, load, diag, { maxIterations: 5000, tolerance: 1e-10 });
+    if (!solve.converged) throw new Error("CG failed while evaluating a load case");
+    ce.fill(0);
+    elementEnergies(problem.mesh, sk, solve.x, ce, tmp);
+    let compliance = 0;
+    for (let e = 0; e < ce.length; e++) {
+      const r = density[e]!;
+      compliance += (problem.Emin + r * r * r * (1 - problem.Emin)) * ce[e]!;
+    }
+    return compliance;
+  });
 }
 
 export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Simp3dResult {
@@ -49,8 +122,21 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
     ? new MultigridHierarchy(problem.mesh, problem.fixed, problem.Emin, problem.penal, problem.h)
     : null;
 
+  const betas = options.projection?.betas ?? CONTINUATION_BETAS;
+  const iterationsPerBeta = options.projection?.iterationsPerBeta ?? 20;
+  const eta = options.projection?.eta ?? 0.5;
+  let projection: Projection | null = null;
+  let beta = 0;
+
   let x: Float64Array = new Float64Array(nElem).fill(problem.volfrac);
-  let xPhys: Float64Array = filter.forward(x);
+  if (options.passive) {
+    checkPassiveVolume(options.passive, problem.volfrac);
+    applyPassiveDesign(x, options.passive);
+  }
+  if (options.symmetry) applySymmetry(x, problem.grid, options.symmetry);
+  let xFilt: Float64Array = filter.forward(x);
+  let xPhys: Float64Array = xFilt;
+  if (options.passive) xPhys = applyPassive(xPhys.slice(), options.passive);
   const diag = new Float64Array(problem.mesh.nDof);
   const ce = new Float64Array(nElem);
   const dc = new Float64Array(nElem);
@@ -62,39 +148,61 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
   let converged = false;
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    if (options.projection) {
+      const target = betaAt(iteration, betas, iterationsPerBeta);
+      if (target !== beta) {
+        beta = target;
+        projection = heaviside(beta, eta);
+      }
+      xPhys = projection!.forward(xFilt);
+    } else if (options.passive) {
+      xPhys = xFilt.slice();
+    }
+    if (options.passive) applyPassive(xPhys, options.passive);
     operator.setDensity(xPhys);
     operator.diagonal(diag);
     if (mg) mg.setDensity(xPhys);
-    const solve = pcg(operator, problem.loads, mg ?? diag, {
-      maxIterations: cgMaxIterations,
-      tolerance: cgTolerance,
-    });
-    if (!solve.converged) throw new Error(`CG failed to converge at design iteration ${iteration}`);
-    cgIterations = solve.iterations;
-    const u = solve.x;
 
-    for (let e = 0; e < nElem; e++) {
-      const base = e * 24;
-      tmp.fill(0);
-      for (let n = 0; n < sk.values.length; n++) {
-        const row = sk.rows[n]!;
-        tmp[row] = tmp[row]! + sk.values[n]! * u[problem.mesh.edof[base + sk.cols[n]!]!]!;
-      }
-      let energy = 0;
-      for (let a = 0; a < 24; a++) energy += tmp[a]! * u[problem.mesh.edof[base + a]!]!;
-      ce[e] = energy;
+    const loadCases = options.loadCases ?? [problem.loads];
+    ce.fill(0);
+    compliance = 0;
+    cgIterations = 0;
+    for (const load of loadCases) {
+      const solve = pcg(operator, load, mg ?? diag, {
+        maxIterations: cgMaxIterations,
+        tolerance: cgTolerance,
+      });
+      if (!solve.converged) throw new Error(`CG failed to converge at design iteration ${iteration}`);
+      cgIterations = Math.max(cgIterations, solve.iterations);
+      elementEnergies(problem.mesh, sk, solve.x, ce, tmp);
     }
 
-    compliance = 0;
     for (let e = 0; e < nElem; e++) {
       const r = xPhys[e]!;
       compliance += (problem.Emin + r * r * r * (1 - problem.Emin)) * ce[e]!;
       dc[e] = -problem.penal * (1 - problem.Emin) * r * r * ce[e]!;
     }
+    let dProj: Float64Array | null = null;
+    if (projection) {
+      dProj = projection.derivative(xFilt);
+      for (let e = 0; e < nElem; e++) dc[e] = dc[e]! * dProj[e]!;
+    }
     const dcf = filter.sensitivity(dc, x, 2);
-    const dv = filter.volumeSensitivity(2);
-    const updated = ocUpdate(x, dcf, dv, filter, 2, problem.volfrac);
+    const dv = dProj ? filter.sensitivity(dProj, x, 2) : filter.volumeSensitivity(2);
+    const updated = ocUpdate(x, dcf, dv, filter, 2, problem.volfrac, {
+      projection: projection ?? undefined,
+      volumeTolerance: projection ? 1e-4 : 0,
+      // A sharp projection is bistable across its transition band (width ≈ 2/β
+      // in ρ̄); a large move can flip an element from void to solid in one step.
+      moveLimit: projection ? Math.min(MOVE_LIMIT, 1 / beta) : MOVE_LIMIT,
+      // Sharp projections are bistable across their transition band; the
+      // undamped OC step settles into a period-2 limit cycle there.
+      relaxation: projection ? 0.5 : 1,
+      passive: options.passive,
+      symmetry: options.symmetry ? { grid: problem.grid, axes: options.symmetry } : undefined,
+    });
     x = updated.x;
+    xFilt = updated.filtered;
     xPhys = updated.xPhys;
 
     let volume = 0;
@@ -109,6 +217,7 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
       change: updated.change,
       lambda: updated.lambda,
       bisections: updated.bisections,
+      beta: beta || undefined,
     };
     history.push(record);
     options.onIteration?.(record, cgIterations);
@@ -118,10 +227,15 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
     }
   }
 
+  const caseCompliances = options.loadCases
+    ? evaluateCompliance(problem, xPhys, options.loadCases)
+    : undefined;
+
   return {
     history,
     density: xPhys,
     compliance,
+    caseCompliances,
     volume: finalVolume,
     cgIterations,
     converged,
