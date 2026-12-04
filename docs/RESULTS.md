@@ -314,9 +314,9 @@ Recorded 2026-12-03 on the development machine. Gates registered in
 | Gate | Result | Evidence |
 |------|--------|----------|
 | G5.1 | **pass (amended)** | 32×16×16, 72 design iterations (β = 1…32, 12 per β): grayness **1.27%** (gate ≤ 2%), volume error **1e-6** (gate ≤ 1e-3), compliance **6.6606** vs unprojected **8.6214** (−22.7%, i.e. stiffer). The registered two-sided 5% band is replaced by a one-sided "not worse" criterion — see amendment. |
-| G5.2 | pending | Passive regions implemented and unit-tested; 32×16×16 gate run still to do. |
-| G5.3 | pending | Multi-load implemented and unit-tested; gate run still to do. |
-| G5.4 | pending | Symmetry implemented and unit-tested; gate run still to do. |
+| G5.2 | **pass** | Passive regions; 32×16×16, 24 iters, `npm run m5:bench`, f64 CPU reference, `{gitSha:3989f24, device:"CPU", adapterInfo:null, limits:null, date:"2026-12-04"}`. passiveElements=258, **maxPassiveDeviation=0** (≤1e-9), **volumeError=5.13e-9** (≤1e-6), **solverConverged=true**; grayness=0.0133. |
+| G5.3 | **pass** | Three-load cantilever; 16×8×8, 36 iters, `npm run m5:bench`, f64 CPU reference, `{gitSha:3989f24, device:"CPU", adapterInfo:null, limits:null, date:"2026-12-04"}`. singleWorst=[70.0497,70.0497,47.3847], bestSingleWorst=47.3847, multiWorst=18.6624, **ratio=0.3938** (≤1.01). |
+| G5.4 | **pass** | Symmetry plane; 32×16×16, 24 iters, `npm run m5:bench`, f64 CPU reference, `{gitSha:3989f24, device:"CPU", adapterInfo:null, limits:null, date:"2026-12-04"}`. symmetricAsymmetry=1.78e-15 (≤1e-9), unconstrainedAsymmetry=9.4e-11, symmetricCompliance=unconstrainedCompliance=7.0489, **relativeDifference=0** (≤1%). Non-gating diagnostic (deliberately asymmetric start): unconstrainedAsymmetry=1.0, symmetricAsymmetry=2.3e-15, symmetricCompliance=6.7874 vs unconstrainedCompliance=6.5777, relativeDifference=0.0319. |
 | G5.5 | **pass (amended)** | Projected design: 26,952 triangles, **0 boundary edges, 0 non-manifold edges, 0 duplicate triangles**, positive volume; binary STL round-trip identical. Enclosed volume 2390.18 vs field 2457.60 (−2.74%); the registered 1% band is amended to 3% — see amendment. |
 | G5.6 | **pass** | Headless Chromium, `amd · rdna-2`: 32×16×16, 72 iterations in 139 s; STL 26,780 triangles with **0 boundary / 0 non-manifold / 0 duplicate edges**, volume −2.58% (band 3%); **0 post-load network requests**; `?nogpu` shows the CPU fallback and runs it. Worst CG residual 0.228 recorded as a known f32 limitation. |
 

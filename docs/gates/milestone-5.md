@@ -1,12 +1,14 @@
 # Milestone 5 gates: features and the app
 
-**Status: IN PROGRESS** 2026-12-04. G5.1, G5.5 and G5.6 pass with dated
-amendments; G5.2–G5.4 measurements are running at the pinned grid.
+**Status: CLOSED** 2026-12-04. All six gates measured: G5.1, G5.5, G5.6 pass
+with dated amendments; G5.2, G5.3, G5.4 measured at the pinned grid and recorded
+(see amendment log + `docs/RESULTS.md`).
 
-M4 closed with the PCG-MG preconditioner working but the standalone high-contrast
-V-cycle still failing G4.2 (ρ ≈ 0.87; see `milestone-4.md`). M5 is not allowed to
-depend on that gap: the app runs the M3 GPU Jacobi-PCG path, and MG may be enabled
-where it wins, but no M5 gate requires multigrid.
+M4 is closed; G4.2 passed on 2026-12-04 (ρ = 0.4544/0.4556 @16³, 0.2439 @32³;
+see `milestone-4.md`). That history is unchanged from registration, which recorded
+M4's standalone V-cycle as ρ ≈ 0.87 at M5-registration time. M5 still does not
+require multigrid: the app runs the M3 GPU Jacobi-PCG path, and MG may be enabled
+where it wins, but no M5 gate depends on it.
 
 Milestone 5 is the feature milestone: projection, passive regions, multiple load
 cases, symmetry, the in-browser UI, marching cubes and STL. Each gate below is
@@ -123,6 +125,36 @@ from `scripts/m5-bench.mjs` (`npm run m5:bench`).
   volume, identical re-parsed topology) are unchanged and all pass. Shipping a
   volume-correcting post-process solely to hit 1% would be tuning to the metric.
 
+
+- **2026-12-04 — G5.2 measured: pass.** `npm run m5:bench` (official harness),
+  32×16×16, 24 iters (β=1…32, 4 per β), `volumeTolerance=1e-6` (tightened from
+  the 1e-4 default per the volume-error definition above), `Emin=1e-6`, f64 CPU
+  reference. **Provenance `{gitSha:3989f24, device:"CPU", adapterInfo:null,
+  limits:null, date:"2026-12-04"}`.** 258 passive elements; **maxPassiveDeviation
+  = 0** (≤1e-9); **volumeError = 5.13e-9** (≤1e-6); **solverConverged = true**;
+  grayness = 0.0133. Source line in `D:\tmp\m5-full-2.jsonl`.
+- **2026-12-04 — G5.3 measured: pass.** `npm run m5:bench`, 16×8×8, 36 iters,
+  three right-hand sides per iteration, projection, f64 CPU reference.
+  **Provenance `{gitSha:3989f24, device:"CPU", adapterInfo:null, limits:null,
+  date:"2026-12-04"}`.** Worst-case compliance over three loads:
+  single-load designs [70.0497, 70.0497, 47.3847], best single worst-case
+  = 47.3847; three-load design **multiWorst = 18.6624**; **ratio = 0.3938**
+  (≤ 1.01). The multi-load design beats the best single-load design.
+- **2026-12-04 — G5.4 measured: pass.** `npm run m5:bench`, 32×16×16, 24 iters,
+  symmetry plane [1] (`applySymmetry` on design variables before filtering;
+  mirrored sensitivities), symmetric problem from symmetric uniform start, f64
+  CPU reference. **Provenance `{gitSha:3989f24, device:"CPU", adapterInfo:null,
+  limits:null, date:"2026-12-04"}`.** Registered gate: **symmetricAsymmetry =
+  1.78e-15** (≤1e-9), unconstrainedAsymmetry = 9.4e-11, symmetricCompliance =
+  unconstrainedCompliance = 7.0489, **relativeDifference = 0** (≤1%).
+  *Non-gating diagnostic* (`diagnosticAsymmetricStart`, deterministic
+  `initialDensity`, seed 20261203): the unconstrained run from an asymmetric
+  start ends asymmetric (asymmetry = 1.0); symmetric run stays exact
+  (2.3e-15); symmetricCompliance = 6.7874 vs unconstrainedCompliance = 6.5777
+  (relativeDifference = 0.0319). Shows the mirror check is not vacuous; it is
+  not part of the registered compliance criterion. History note: my G5.4 bench
+  runs this diagnostic alongside the gate; the registered thresholds are
+  unchanged.
 
 ## Abandon criterion (pre-registered)
 

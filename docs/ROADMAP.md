@@ -11,7 +11,7 @@ code exists.
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.2 (high-contrast limitation, documented) and G4.5 (no GPU hierarchy); G4.3 measured at 32³, 128³ over budget |
-| 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **in progress** — gates registered |
+| 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | planned |
 
 ## Milestone 0 — scaffold

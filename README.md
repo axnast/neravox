@@ -99,7 +99,7 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid, 1M elements | **pass at the dev grid** — G4.1/G4.2/G4.4 pass (G4.2 amended; **ρ = 0.4544 @16³, 0.2439 @32³** vs gate ≤ 0.50); G4.3 128³ over budget, G4.5 open |
-| 5 | Heaviside, passive regions, multi-load, symmetry, UI | **in progress** — G5.1, G5.5, G5.6 pass; G5.2–G5.4 at the pinned grid |
+| 5 | Heaviside, passive regions, multi-load, symmetry, UI | **closed** — G5.1–G5.6 all measured; G5.1/G5.5/G5.6 with dated amendments |
 | 6 | Public app, docs, benchmark report | planned |
 
 Each milestone has pass/fail gates written down **before** the code they judge.
