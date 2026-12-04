@@ -385,3 +385,131 @@ a:hover {
     margin-bottom: 0.55rem;
   }
 }
+
+/* ---- design card ---- */
+
+.design {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(15rem, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+
+.design-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+canvas.viewer {
+  --viewer-bg: #0b0e13;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--viewer-bg);
+  cursor: grab;
+  touch-action: none;
+}
+
+canvas.viewer:active {
+  cursor: grabbing;
+}
+
+.viewer-hint {
+  font-size: 0.74rem;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+
+.design-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--dim);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  user-select: none;
+}
+
+.check input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+
+.input {
+  appearance: none;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #121821;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  padding: 0.4rem 0.55rem;
+}
+
+.input:focus-visible {
+  outline: 2px solid #2d5f96;
+  outline-offset: 1px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.design-controls .facts {
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  margin-top: 0.35rem;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+}
+
+.design-controls .facts dt {
+  font-size: 0.76rem;
+}
+
+.design-controls .facts dd {
+  text-align: right;
+  font-size: 0.76rem;
+}
+
+.runlog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--dim);
+  max-height: 8.5rem;
+  overflow: hidden;
+}
+
+.runlog-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 760px) {
+  .design {
+    grid-template-columns: 1fr;
+  }
+}

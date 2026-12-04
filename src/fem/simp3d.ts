@@ -29,12 +29,16 @@ export interface Simp3dOptions {
   multigrid?: boolean;
   /** Heaviside projection with β-continuation. Omit for the unprojected run. */
   projection?: ProjectionOptions;
+  /** Relative volume tolerance inside the OC bisection; default 1e-4 when projecting. */
+  volumeTolerance?: number;
   /** Passive regions, applied to the physical field after projection. */
   passive?: PassiveMask;
   /** Symmetry planes, mirrored into the design variables before filtering. */
   symmetry?: readonly Axis[];
   /** Additional right-hand sides; the objective is the sum over all cases. */
   loadCases?: readonly Float64Array[];
+  /** Starting design; defaults to a uniform field at `volfrac`. */
+  initialDensity?: Float64Array;
   onIteration?: (record: IterationRecord, cgIterations: number) => void;
 }
 
@@ -128,7 +132,10 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
   let projection: Projection | null = null;
   let beta = 0;
 
-  let x: Float64Array = new Float64Array(nElem).fill(problem.volfrac);
+  let x: Float64Array = options.initialDensity
+    ? Float64Array.from(options.initialDensity)
+    : new Float64Array(nElem).fill(problem.volfrac);
+  if (x.length !== nElem) throw new Error("initialDensity and mesh size differ");
   if (options.passive) {
     checkPassiveVolume(options.passive, problem.volfrac);
     applyPassiveDesign(x, options.passive);
@@ -191,7 +198,7 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
     const dv = dProj ? filter.sensitivity(dProj, x, 2) : filter.volumeSensitivity(2);
     const updated = ocUpdate(x, dcf, dv, filter, 2, problem.volfrac, {
       projection: projection ?? undefined,
-      volumeTolerance: projection ? 1e-4 : 0,
+      volumeTolerance: projection ? (options.volumeTolerance ?? 1e-4) : 0,
       // A sharp projection is bistable across its transition band (width ≈ 2/β
       // in ρ̄); a large move can flip an element from void to solid in one step.
       moveLimit: projection ? Math.min(MOVE_LIMIT, 1 / beta) : MOVE_LIMIT,

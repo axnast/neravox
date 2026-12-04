@@ -1,0 +1,340 @@
+/**
+ * The design card: run a cantilever optimization on the GPU, watch it converge,
+ * orbit the result, download an STL.
+ *
+ * This file is UI only. Every numerical step is a call into `src/fem`,
+ * `src/gpu` or `src/export`; the app is not allowed a second copy of any of it.
+ */
+
+import { el } from "./dom.ts";
+import { createViewer, type Viewer } from "./viewer.ts";
+import { cantilever3D } from "../fem/problems/cantilever.ts";
+import { hex8Ke } from "../core/hex8.ts";
+import { GpuOperator } from "../gpu/operator.ts";
+import { optimizeGpu, type GpuSimpResult } from "../gpu/simp.ts";
+import { extractSurface, type SurfaceMesh } from "../export/marchingTets.ts";
+import { meshStats, watertightProblems, type MeshStats } from "../export/meshStats.ts";
+import { toBinaryStl } from "../export/stl.ts";
+import { optimize3d } from "../fem/simp3d.ts";
+
+export interface DesignApp {
+  readonly element: HTMLElement;
+  /** Most recent completed run, or null. */
+  readonly lastRun: DesignRun | null;
+  /** Runs the optimizer. Resolves with the finished design. */
+  run(): Promise<DesignRun>;
+  /** Downloads the current design as binary STL; returns the bytes written. */
+  download(): Uint8Array | null;
+}
+
+export interface DesignRun {
+  grid: [number, number, number];
+  iterations: number;
+  compliance: number;
+  volume: number;
+  grayness: number;
+  ms: number;
+  worstResidual: number;
+  mesh: MeshStats;
+  meshProblems: string[];
+  fieldVolume: number;
+  /** "gpu" when the device solves, "cpu" for the no-WebGPU fallback. */
+  path: "gpu" | "cpu";
+}
+
+const GRIDS = [
+  { label: "32 × 16 × 16 (gate size)", nx: 32, ny: 16, nz: 16 },
+  { label: "16 × 8 × 8 (quick)", nx: 16, ny: 8, nz: 8 },
+  { label: "48 × 24 × 24 (slow)", nx: 48, ny: 24, nz: 24 },
+];
+
+/** The CPU fallback runs on the main thread, so it is capped to a small grid. */
+const CPU_GRID = 1;
+const CPU_MAX_ITERATIONS = 36;
+
+export function createDesignApp(device: GPUDevice | null): DesignApp {
+  const viewer: Viewer = createViewer();
+
+  const gridSelect = el("select", { class: "input" });
+  for (const [index, grid] of GRIDS.entries()) {
+    gridSelect.append(el("option", { value: String(index), text: grid.label }));
+  }
+
+  const iterationsInput = el("input", {
+    class: "input",
+    type: "number",
+    min: "6",
+    max: "200",
+    step: "6",
+    value: "72",
+  });
+  const volfracInput = el("input", {
+    class: "input",
+    type: "number",
+    min: "0.1",
+    max: "0.6",
+    step: "0.05",
+    value: "0.3",
+  });
+  const projectInput = el("input", { type: "checkbox", checked: true });
+
+  const runButton = el("button", { type: "button", class: "btn btn--primary", text: "Run optimization" });
+  const downloadButton = el("button", {
+    type: "button",
+    class: "btn",
+    text: "Download STL",
+    disabled: true,
+  });
+  const progress = el("span", { class: "pill pill--wait", text: "idle" });
+  const log = el("div", { class: "runlog", "data-testid": "runlog" });
+  const stats = el("dl", { class: "facts" });
+  const error = el("p", { class: "callout callout--bad", hidden: true });
+
+  let mesh: SurfaceMesh | null = null;
+  let stl: Uint8Array | null = null;
+  let lastRun: DesignRun | null = null;
+  let running = false;
+
+  function setStat(name: string, value: string): void {
+    const existing = stats.querySelector(`[data-stat="${name}"]`);
+    if (existing) {
+      existing.textContent = value;
+      return;
+    }
+    stats.append(
+      el("dt", { text: name }),
+      el("dd", { "data-stat": name, text: value }),
+    );
+  }
+
+  function appendLog(text: string): void {
+    const line = el("div", { class: "runlog-line", text });
+    log.append(line);
+    while (log.childElementCount > 6) log.firstElementChild?.remove();
+  }
+
+  function grayness(density: Float64Array): number {
+    let gray = 0;
+    for (const r of density) if (r > 0.1 && r < 0.9) gray++;
+    return gray / density.length;
+  }
+
+  async function run(): Promise<DesignRun> {
+    if (running) throw new Error("an optimization is already running");
+    if (!device) {
+      gridSelect.value = String(CPU_GRID);
+      if (Number(iterationsInput.value) > CPU_MAX_ITERATIONS) {
+        iterationsInput.value = String(CPU_MAX_ITERATIONS);
+      }
+    }
+    const grid = GRIDS[Number(gridSelect.value)]!;
+    const iterations = Math.max(
+      1,
+      Math.min(device ? 200 : CPU_MAX_ITERATIONS, Number(iterationsInput.value) || 72),
+    );
+    const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
+    const projecting = projectInput.checked;
+
+    running = true;
+    runButton.disabled = true;
+    downloadButton.disabled = true;
+    error.hidden = true;
+    log.replaceChildren();
+    progress.textContent = "starting…";
+    progress.className = "pill pill--wait";
+
+    try {
+      const problem = cantilever3D(grid.nx, grid.ny, grid.nz, volfrac);
+      const iterationsPerBeta = Math.max(1, Math.round(iterations / 6));
+      const started = performance.now();
+      const onIteration = (record: {
+        iteration: number;
+        compliance: number;
+        volume: number;
+        change: number;
+        beta?: number;
+      }, cg: number): void => {
+        progress.textContent = `iteration ${record.iteration} / ${iterations}`;
+        appendLog(
+          `#${record.iteration}  c=${record.compliance.toFixed(4)}  ` +
+            `vol=${record.volume.toFixed(4)}  change=${record.change.toFixed(4)}` +
+            (record.beta ? `  β=${record.beta}` : "") +
+            `  CG=${cg}`,
+        );
+        setStat("compliance", record.compliance.toFixed(4));
+        setStat("volume", record.volume.toFixed(4));
+        setStat("CG iterations", String(cg));
+      };
+
+      let result: { density: Float64Array; compliance: number; volume: number; iterations: number; worstResidual: number };
+      if (device) {
+        const operator = new GpuOperator(
+          device,
+          problem.mesh,
+          hex8Ke(problem.h, problem.nu),
+          problem.fixed,
+          problem.Emin,
+          problem.penal,
+        );
+        const gpu: GpuSimpResult = await optimizeGpu(device, operator, problem, iterations, {
+          projection: projecting ? { iterationsPerBeta } : undefined,
+          // Jacobi CG at full contrast needs ~850 iterations at the gate grid;
+          // 2000 keeps every solve honest rather than silently truncating it.
+          cgMaxIterations: 2000,
+          onIteration,
+        });
+        result = gpu;
+      } else {
+        progress.textContent = "running on the CPU fallback…";
+        const cpu = optimize3d(problem, {
+          maxIterations: iterations,
+          projection: projecting ? { iterationsPerBeta } : undefined,
+          onIteration: (record) => onIteration(record, 0),
+        });
+        result = {
+          density: cpu.density,
+          compliance: cpu.compliance,
+          volume: cpu.volume,
+          iterations: cpu.history.length,
+          worstResidual: 0,
+        };
+      }
+      const ms = performance.now() - started;
+
+      const extracted = extractSurface(result.density, problem.grid, problem.h, 0.5, 0);
+      const statsNow = meshStats(extracted);
+      const problems = watertightProblems(extracted);
+      mesh = extracted;
+      stl = toBinaryStl(extracted);
+      viewer.setMesh(extracted);
+      downloadButton.disabled = false;
+
+      const fieldVolume = result.density.reduce((a, b) => a + b, 0) * problem.h ** 3;
+      const runResult: DesignRun = {
+        grid: [grid.nx, grid.ny, grid.nz],
+        iterations: result.iterations,
+        compliance: result.compliance,
+        volume: result.volume,
+        grayness: grayness(result.density),
+        ms,
+        worstResidual: result.worstResidual,
+        mesh: statsNow,
+        meshProblems: problems,
+        fieldVolume,
+        path: device ? "gpu" : "cpu",
+      };
+      lastRun = runResult;
+
+      setStat("compliance", result.compliance.toFixed(4));
+      setStat("volume", result.volume.toFixed(4));
+      setStat("grayness", `${(100 * runResult.grayness).toFixed(2)}%`);
+      setStat("solver", device ? "WebGPU" : "CPU fallback (no WebGPU)");
+      setStat(
+        "worst CG residual",
+        device ? result.worstResidual.toExponential(2) : "n/a (f64)",
+      );
+      setStat("wall time", `${(ms / 1000).toFixed(1)} s`);
+      setStat("triangles", String(statsNow.triangleCount));
+      setStat("watertight", problems.length === 0 ? "yes" : problems.join(", "));
+      setStat(
+        "STL volume error",
+        `${(((statsNow.volume / fieldVolume) - 1) * 100).toFixed(2)}%`,
+      );
+      progress.textContent = `done in ${(ms / 1000).toFixed(1)} s`;
+      progress.className = problems.length === 0 ? "pill pill--ok" : "pill pill--bad";
+      appendLog(
+        `${extracted.triangleCount} triangles, ` +
+          `volume error ${(((statsNow.volume / fieldVolume) - 1) * 100).toFixed(2)}%, ` +
+          `boundary edges ${statsNow.boundaryEdges}`,
+      );
+      return runResult;
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      error.textContent = message;
+      error.hidden = false;
+      progress.textContent = "failed";
+      progress.className = "pill pill--bad";
+      throw cause;
+    } finally {
+      running = false;
+      runButton.disabled = false;
+    }
+  }
+
+  function download(): Uint8Array | null {
+    if (!stl || !lastRun) return null;
+    const blob = new Blob([stl as unknown as BlobPart], { type: "model/stl" });
+    const url = URL.createObjectURL(blob);
+    const [nx, ny, nz] = lastRun.grid;
+    const anchor = el("a", { href: url, download: `neravox-cantilever-${nx}x${ny}x${nz}.stl` });
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return stl;
+  }
+
+  runButton.addEventListener("click", () => {
+    void run().catch(() => undefined);
+  });
+  downloadButton.addEventListener("click", () => download());
+
+  const element = el(
+    "section",
+    { class: "card" },
+    el(
+      "div",
+      { class: "card-head" },
+      el("h2", { text: "Design space" }),
+      progress,
+    ),
+    el(
+      "div",
+      { class: "design" },
+      el(
+        "div",
+        { class: "design-view" },
+        viewer.element,
+        el(
+          "p",
+          { class: "muted viewer-hint", text: "drag to orbit · scroll to zoom" },
+        ),
+      ),
+      el(
+        "div",
+        { class: "design-controls" },
+        el("label", { class: "field" }, el("span", { text: "Grid" }), gridSelect),
+        el("label", { class: "field" }, el("span", { text: "Design iterations" }), iterationsInput),
+        el("label", { class: "field" }, el("span", { text: "Volume fraction" }), volfracInput),
+        el(
+          "label",
+          { class: "check" },
+          projectInput,
+          el("span", { text: "Heaviside projection (β 1 → 32)" }),
+        ),
+        el(
+          "p",
+          {
+            class: "note",
+            text: device
+              ? "Cantilever clamped at x = 0, loaded at x = L. The objective is compliance; the constraint is volume."
+              : "WebGPU is unavailable, so this build runs the CPU fallback: 16 × 8 × 8, up to 36 design iterations. The tab will be unresponsive while it solves.",
+          },
+        ),
+        el("div", { class: "actions" }, runButton, downloadButton),
+        stats,
+        error,
+        log,
+      ),
+    ),
+  );
+
+  return {
+    element,
+    get lastRun() {
+      return lastRun;
+    },
+    run,
+    download,
+  };
+}

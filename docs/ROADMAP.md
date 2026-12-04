@@ -87,7 +87,7 @@ Gates: [`gates/milestone-4.md`](gates/milestone-4.md).
 ## Milestone 5 — Features
 
 Heaviside continuation, passive regions, multiple load cases, symmetry planes, the
-Three.js UI, marching cubes, STL export, watertightness checking.
+in-browser UI, marching tetrahedra, STL export, watertightness checking.
 
 The gates are registered in [`gates/milestone-5.md`](gates/milestone-5.md). They do
 not depend on multigrid: the app runs the M3 GPU Jacobi-PCG path, and MG may be

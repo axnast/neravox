@@ -48,4 +48,34 @@ describe("optimizer features", () => {
     expect(single!).toBeGreaterThan(0);
     expect(twice! / single!).toBeCloseTo(4, 6);
   });
+
+  it("starts from a supplied design and rejects a mismatched one", () => {
+    const problem = cantilever3D(4, 2, 2, 0.3);
+    const n = problem.mesh.nElem;
+    const hot = new Float64Array(n).fill(0.5);
+    const fromHot = optimize3d(problem, { maxIterations: 1, initialDensity: hot });
+    const fromUniform = optimize3d(problem, { maxIterations: 1 });
+    let differs = false;
+    for (let e = 0; e < n; e++) {
+      if (Math.abs(fromHot.density[e]! - fromUniform.density[e]!) > 1e-6) differs = true;
+    }
+    expect(differs).toBe(true);
+    // the start is copied, never aliased
+    expect(hot.every((v) => v === 0.5)).toBe(true);
+    expect(() =>
+      optimize3d(problem, { maxIterations: 1, initialDensity: new Float64Array(3) }),
+    ).toThrow(/size differ/);
+  });
+
+  it("holds the projected volume to the requested tolerance", () => {
+    // 4x2x2 is tiny, but the constraint is enforced on the projected field, so
+    // this exercises the bisection path rather than the λ-only one.
+    const problem = cantilever3D(4, 2, 2, 0.3);
+    const result = optimize3d(problem, {
+      maxIterations: 6,
+      projection: { betas: [1, 2, 4], iterationsPerBeta: 2 },
+      volumeTolerance: 1e-6,
+    });
+    expect(Math.abs(result.volume - 0.3)).toBeLessThanOrEqual(1e-6);
+  });
 });

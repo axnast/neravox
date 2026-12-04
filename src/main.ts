@@ -10,6 +10,7 @@ import {
   type DeviceLimits,
 } from "./gpu/device";
 import { runHelloCompute } from "./gpu/hello";
+import { createDesignApp, type DesignApp } from "./ui/app";
 
 const app = document.getElementById("app")!;
 
@@ -18,7 +19,14 @@ const app = document.getElementById("app")!;
  * running optimization from the console. Not part of the app's API.
  */
 const debug = globalThis as typeof globalThis & {
-  __neravox?: { report?: DeviceReport; error?: string; hello?: unknown };
+  __neravox?: {
+    report?: DeviceReport;
+    error?: string;
+    hello?: unknown;
+    app?: DesignApp;
+    run?: () => Promise<unknown>;
+    download?: () => Uint8Array | null;
+  };
 };
 
 function link(href: string, text: string): HTMLAnchorElement {
@@ -185,6 +193,17 @@ function shell(): HTMLElement {
     ),
 
     el(
+      "div",
+      { id: "design-host" },
+      el(
+        "section",
+        { class: "card" },
+        el("div", { class: "card-head" }, el("h2", { text: "Design space" }), el("span", { class: "pill pill--wait", text: "starting…" })),
+        el("p", { class: "muted", text: "Preparing the WebGPU device." }),
+      ),
+    ),
+
+    el(
       "section",
       { class: "card" },
       el("div", { class: "card-head" }, el("h2", { text: "Device probe" }), el("span", { id: "probe-status", class: "pill pill--wait", text: "probing…" })),
@@ -214,7 +233,7 @@ function shell(): HTMLElement {
           "div",
           {},
           el("h3", { text: "Printable output" }),
-          el("p", { text: "Density filter, Heaviside projection, marching cubes at 0.5, light smoothing, binary STL." }),
+          el("p", { text: "Density filter, Heaviside projection, marching tetrahedra at 0.5, binary STL. The surface is watertight by construction, not by repair." }),
         ),
       ),
     ),
@@ -240,6 +259,18 @@ function shell(): HTMLElement {
 
 app.append(shell());
 
+function mountDesign(device: GPUDevice | null): DesignApp {
+  const host = document.getElementById("design-host")!;
+  const design = createDesignApp(device);
+  host.replaceChildren(design.element);
+  if (debug.__neravox) {
+    debug.__neravox.app = design;
+    debug.__neravox.run = () => design.run();
+    debug.__neravox.download = () => design.download();
+  }
+  return design;
+}
+
 void (async () => {
   // `?nogpu` forces the failure path so the fallback UI can be reviewed on a
   // machine that does have WebGPU.
@@ -250,8 +281,10 @@ void (async () => {
   if (!probe.ok) {
     debug.__neravox = { error: probe.code };
     renderFailure({ code: probe.code, message: probe.message });
+    mountDesign(null);
     return;
   }
   debug.__neravox = { report: probe.report };
+  mountDesign(probe.device);
   renderReport(probe.report, probe.device);
 })();

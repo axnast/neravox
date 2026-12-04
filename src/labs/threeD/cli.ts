@@ -3,6 +3,9 @@
 import { writeFileSync } from "node:fs";
 import { cantilever3D } from "../../fem/problems/cantilever.ts";
 import { optimize3d } from "../../fem/simp3d.ts";
+import { extractSurface } from "../../export/marchingTets.ts";
+import { meshStats } from "../../export/meshStats.ts";
+import { toBinaryStl } from "../../export/stl.ts";
 
 interface ProcessLike {
   argv: string[];
@@ -65,6 +68,20 @@ const payload = JSON.stringify({
   history: result.history,
   density: Array.from(result.density),
 });
+
+const stlArg = argv.find((a) => a.startsWith("--stl="));
+if (stlArg) {
+  const path = stlArg.slice("--stl=".length);
+  const mesh = extractSurface(result.density, problem.grid, h, 0.5, 0);
+  const stats = meshStats(mesh);
+  writeFileSync(path, toBinaryStl(mesh));
+  const solidVolume = result.density.reduce((a, b) => a + b, 0) * h ** 3;
+  console.log(
+    `\nSTL ${path}: ${stats.triangleCount} triangles, volume=${stats.volume.toFixed(4)}` +
+      ` (field ${solidVolume.toFixed(4)}, ${((stats.volume / solidVolume - 1) * 100).toFixed(2)}%),` +
+      ` boundary=${stats.boundaryEdges}, non-manifold=${stats.nonManifoldEdges}`,
+  );
+}
 
 const output = argv.find((a) => a.startsWith("--out="));
 if (output) writeFileSync(output.slice("--out=".length), payload + "\n");
