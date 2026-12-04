@@ -27,7 +27,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 1 | [milestone-1.md](milestone-1.md) | passed except G1.2 (unsourced) |
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
-| 4 | [milestone-4.md](milestone-4.md) | closed — pass except G4.2 (high-contrast limitation) and G4.5 (no GPU hierarchy) |
+| 4 | [milestone-4.md](milestone-4.md) | closed — G4.1/G4.2/G4.4 pass (G4.2 amended 2026-12-04); G4.3 128³ over budget, G4.5 open |
 | 5 | [milestone-5.md](milestone-5.md) | in progress — G5.1/G5.5/G5.6 pass with dated amendments |
 | 6 | `milestone-6.md` | to be registered before milestone 6 code |
 

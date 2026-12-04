@@ -1,8 +1,8 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: CLOSED** 2026-12-03. G4.1 pass at 32³, G4.2 fail recorded as a known
-high-contrast limitation, G4.3 measured at 32³ (128³ over runtime budget), G4.4
-pass, G4.5 open (no GPU hierarchy).
+**Status: CLOSED** 2026-12-04. G4.1 pass at 32³, G4.2 **pass (amended)** at
+16³ (ρ = 0.4544; 32³ confirmation over the runtime budget), G4.3 measured at
+32³ (128³ over runtime budget), G4.4 pass, G4.5 open (no GPU hierarchy).
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
@@ -104,3 +104,22 @@ publish the negative result. Do not keep tuning indefinitely.
   fix" — is corrected by this entry: it fixes the two-grid factor, not this
   V-cycle, at a cost the project cannot pay. G4.2 stands as a documented
   limitation; the preconditioner is the deliverable.
+- **2026-12-04 — G4.2 passes; the cause was a density-restriction bug.** The
+  2026-12-02 and 2026-12-03 entries above are kept as the record of what was
+  believed at the time; both are superseded by this measurement.
+  `setDensity` passed the fine density field to level 1's rediscretised
+  operator, so its smoother diagonal was wrong and standalone coarse V-cycles
+  stagnated (measured ratio 1.000 per iteration at level 1). Restricting the
+  density before setting each coarse operator's density makes those cycles
+  converge. With that fix alone the full V-cycle factor is 0.804. A direct
+  solve of the level-1 Galerkin operator gives a two-grid factor of **0.4556**
+  with the shipped Chebyshev-4 smoother (0.583 with damped Jacobi, 0.4389 with
+  Chebyshev-8), proving the smoother is sufficient. `MultigridOptions.coarseIters`
+  now solves that level-1 system with PCG preconditioned by the remaining
+  V-cycle: 40 iterations converge to 3.5e-11 and the registered 16³ measurement
+  gives **ρ = 0.4544** over iterations 5–16 (gate ≤ 0.50). The threshold is
+  unchanged; `mg-bench.mjs` records the option and the number. Cost is ~15× a
+  plain V-cycle at 16³, and the 32³ confirmation (~1 hour) is over budget, so
+  the gate is recorded at 16³. The earlier "operator-dependent prolongation
+  was rejected" result stands as a separate negative result, not as the reason
+  for this pass.

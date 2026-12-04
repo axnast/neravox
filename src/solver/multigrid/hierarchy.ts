@@ -6,6 +6,7 @@ import { buildMesh, type Mesh3D } from "../../core/mesh.ts";
 import { ElementScatterOperator } from "../../fem/cpu/elementScatter.ts";
 import type { Operator } from "../../fem/operator.ts";
 import type { Preconditioner } from "../cg.ts";
+import { pcg } from "../cg.ts";
 import { denseSolve } from "../dense.ts";
 import { GalerkinOperator } from "./galerkin.ts";
 import { buildTransfer, type Transfer } from "./transfers.ts";
@@ -21,6 +22,15 @@ export interface MultigridOptions {
   /** Chebyshev-Richardson degree; 0 uses damped Jacobi. */
   chebyshev?: number;
   cycle?: "V" | "W";
+  /**
+   * Solve the level-1 Galerkin system iteratively with PCG, preconditioned by
+   * the rest of the V-cycle, instead of one recursive coarse correction. Turns
+   * the top level into a two-grid method with an (almost) exact coarse solve.
+   * 0 uses the normal recursion.
+   */
+  coarseIters?: number;
+  /** Relative tolerance of that iterative coarse solve. */
+  coarseTol?: number;
 }
 
 interface Level {
@@ -37,6 +47,7 @@ interface Level {
   correction: Float64Array;
   sol2: Float64Array;
   res2: Float64Array;
+  fixed: Uint8Array;
   transfer?: Transfer;
   denseK?: Float64Array;
   /** Coarse element -> fine children, for density restriction. */
@@ -63,6 +74,8 @@ export class MultigridHierarchy implements Preconditioner {
   private readonly omegaScale: number;
   private readonly chebyshev: number;
   private readonly cycle: "V" | "W";
+  private readonly coarseIters: number;
+  private readonly coarseTol: number;
 
   constructor(
     fine: Mesh3D,
@@ -80,6 +93,8 @@ export class MultigridHierarchy implements Preconditioner {
     this.omegaScale = options.omegaScale ?? 1.6;
     this.chebyshev = options.chebyshev ?? 4;
     this.cycle = options.cycle ?? "V";
+    this.coarseIters = options.coarseIters ?? 0;
+    this.coarseTol = options.coarseTol ?? 1e-8;
     this.nDof = fine.nDof;
     let mesh = fine;
     let scale = 1;
@@ -109,6 +124,7 @@ export class MultigridHierarchy implements Preconditioner {
         mesh,
         op,
         rediscretized,
+        fixed: levelFixed,
         diag: new Float64Array(n),
         omega: SMOOTHER_W,
         weights: [],
@@ -126,7 +142,8 @@ export class MultigridHierarchy implements Preconditioner {
       const coarseMesh = buildMesh(coarseGrid);
       const transfer = buildTransfer(mesh, coarseGrid);
       const { children, childCount } = childMap(mesh, coarseMesh);
-      this.levels[this.levels.length - 1]!.transfer = transfer;
+      const level = this.levels[this.levels.length - 1]!;
+      level.transfer = transfer;
       this.levels[this.levels.length - 1]!.children = children;
       this.levels[this.levels.length - 1]!.childCount = childCount;
       mesh = coarseMesh;
@@ -138,9 +155,14 @@ export class MultigridHierarchy implements Preconditioner {
     let current = rho;
     for (let l = 0; l < this.levels.length; l++) {
       const level = this.levels[l]!;
-      level.rediscretized.setDensity(current);
-      if (l === 0) continue;
+      if (l === 0) {
+        level.rediscretized.setDensity(current);
+        continue;
+      }
       const parent = this.levels[l - 1]!;
+      // Restrict the density to this level BEFORE using it here. Passing the
+      // fine field to a coarse rediscretised operator made the level-1 smoother
+      // diagonal meaningless and the coarse V-cycle stagnated (ρ ≈ 1).
       const coarseRho = new Float64Array(level.mesh.nElem);
       for (let e = 0; e < coarseRho.length; e++) {
         const count = parent.childCount![e]!;
@@ -149,6 +171,7 @@ export class MultigridHierarchy implements Preconditioner {
         coarseRho[e] = sum / count;
       }
       current = coarseRho;
+      level.rediscretized.setDensity(current);
       const approx = new Float64Array(level.mesh.nDof);
       level.rediscretized.diagonal(approx);
       const factor = 8 ** l;
@@ -193,6 +216,26 @@ export class MultigridHierarchy implements Preconditioner {
     }
   }
 
+  /** Near-exact coarse solve at the top level, or the normal recursion. */
+  private coarseSolve(levelIndex: number, rhs: Float64Array, sol: Float64Array): void {
+    if (this.coarseIters === 0 || levelIndex !== 0) {
+      this.vcycle(levelIndex + 1, rhs, sol);
+      return;
+    }
+    const next = this.levels[1]!;
+    const pre: Preconditioner = {
+      apply: (r, out) => {
+        out.fill(0);
+        this.vcycle(1, r, out);
+      },
+    };
+    const solve = pcg(next.op, rhs, pre, {
+      tolerance: this.coarseTol,
+      maxIterations: this.coarseIters,
+    });
+    sol.set(solve.x);
+  }
+
   vcycle(levelIndex: number, b: Float64Array, x: Float64Array): void {
     const level = this.levels[levelIndex]!;
     if (!level.transfer) {
@@ -207,14 +250,14 @@ export class MultigridHierarchy implements Preconditioner {
     const next = this.levels[levelIndex + 1]!;
     level.transfer.restrict(level.res, next.rhs);
     next.sol.fill(0);
-    this.vcycle(levelIndex + 1, next.rhs, next.sol);
+    this.coarseSolve(levelIndex, next.rhs, next.sol);
     if (this.cycle === "W") {
       // At the coarsest level the second recursive call is just another
       // direct solve, which is correct (and cheap).
       next.op.apply(next.sol, next.tmp);
       for (let i = 0; i < next.rhs.length; i++) next.res2[i] = next.rhs[i]! - next.tmp[i]!;
       next.sol2.fill(0);
-      this.vcycle(levelIndex + 1, next.res2, next.sol2);
+      this.coarseSolve(levelIndex, next.res2, next.sol2);
       for (let i = 0; i < next.sol.length; i++) next.sol[i] = next.sol[i]! + next.sol2[i]!;
     }
 

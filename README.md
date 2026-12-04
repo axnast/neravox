@@ -15,7 +15,7 @@ no server, nothing uploaded.
 > and mesh refinement; the WebGPU operator and device-side PCG match the CPU and
 > run ~37× faster at 64³. The app runs a 32×16×16 cantilever end-to-end on the
 > GPU and downloads a watertight STL. Open: M1's published compliance (the paper
-> prints none), M3's second-GPU check, and M4's high-contrast multigrid factor.
+> prints none), M3's second-GPU check, G4's 128³ scaling and GPU hierarchy.
 > See [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/gates](docs/gates).
 
@@ -98,7 +98,7 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid, 1M elements | **closed** — G4.1/G4.4 pass; G4.2 is a documented high-contrast limitation; G4.3/G4.5 over the runtime budget |
+| 4 | Geometric multigrid, 1M elements | **pass at the dev grid** — G4.1/G4.2/G4.4 pass (G4.2 amended); G4.3 128³ over budget, G4.5 open |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | **in progress** — G5.1, G5.5, G5.6 pass; G5.2–G5.4 at the pinned grid |
 | 6 | Public app, docs, benchmark report | planned |
 

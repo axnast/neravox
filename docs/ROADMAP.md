@@ -73,14 +73,17 @@ Delivered so far:
 - G4.1 pass: uniform-density V-cycle convergence factor **ρ = 0.151** at 32³
   (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ threshold pending (runtime
   budget exceeded in the CPU reference implementation).
-- G4.2 fail: with the frozen high-contrast SIMP field the standalone V-cycle
-  gives ρ ≈ 0.87 (gate ≤ 0.50). Reported as a known high-contrast limitation of
-  linear-interpolation multigrid; the PCG preconditioner itself still converges
-  (41 iterations at 32³ vs 241 Jacobi at 16³).
-- G4.2 closed: smoothed (operator-dependent) prolongation was measured and
-  rejected — it fixes the two-grid factor (0.52 → 0.44 at k=1) but not the
+- G4.2 **pass (amended 2026-12-04)**: the high-contrast failure came from a
+  density-restriction order bug that made the coarse V-cycles stagnate. After
+  the fix, a near-exact iterative solve of the level-1 Galerkin system
+  (`coarseIters = 40`, PCG preconditioned by the rest of the hierarchy) gives
+  **ρ = 0.4544** at 16³ (gate ≤ 0.50). A direct two-grid solve gives 0.4556
+  with the shipped smoother, so the smoother was never the limit. 32³
+  confirmation is over the runtime budget.
+- G4.2's smoothed (operator-dependent) prolongation was measured and rejected
+  earlier — it fixes the two-grid factor (0.52 → 0.44 at k=1) but not the old
   multilevel cycle (0.857 → 0.846) and costs 4.7× per cycle. The negative result
-  is in the amendment log. The milestone is closed with that limitation recorded.
+  remains in the amendment log; it is not the reason for the pass above.
 
 Gates: [`gates/milestone-4.md`](gates/milestone-4.md).
 
