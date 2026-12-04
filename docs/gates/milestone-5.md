@@ -11,7 +11,7 @@ require multigrid: the app runs the M3 GPU Jacobi-PCG path, and MG may be enable
 where it wins, but no M5 gate depends on it.
 
 Milestone 5 is the feature milestone: projection, passive regions, multiple load
-cases, symmetry, the in-browser UI, marching cubes and STL. Each gate below is
+cases, symmetry, the in-browser UI, marching tetrahedra and STL. Each gate below is
 measured, not asserted, and every number is recorded with the same
 `{gitSha, device, adapterInfo, limits, date}` envelope used since M2.
 
@@ -81,19 +81,23 @@ M6 invalidates the M6 evaluation.
    per load.
 4. Symmetry is enforced by mirroring the design variables before filtering, not by
    adding constraints to the solve.
-5. Marching cubes runs on the density field, not on a per-element surface; the
-   isovalue is reported with the mesh.
+5. Marching tetrahedra runs on the density field, not on a per-element surface;
+   the isovalue is reported with the mesh.
 6. The UI is the thinnest layer that meets G5.6. It may not own solver logic, and
    it may not add a second copy of any numerical routine.
 
 ## Deliverables
 
-- `src/sim/heaviside.ts`, `src/sim/passive.ts`, `src/sim/loadcases.ts`,
-  `src/sim/symmetry.ts`
-- `src/export/marchingCubes.ts`, `src/export/stl.ts`, `scripts/mesh-check.mjs`
-  extended with the G5.5 invariants
-- `src/ui/app.ts` and the Three.js scene, replacing the M0 landing page
-- `tests/unit/features/*.test.ts`, `tests/e2e/app.mjs`
+- `src/sim/heaviside.ts`, `src/sim/passive.ts`, `src/sim/symmetry.ts`;
+  multi-load (`loadCases`, `evaluateCompliance`) lives in `src/fem/simp3d.ts`,
+  not a separate `loadcases.ts` (corrected 2026-12-04)
+- `src/export/marchingTets.ts`, `src/export/stl.ts`, `scripts/mesh-check.mjs`
+  extended with the G5.5 invariants (marching **tetrahedra**, not marching cubes;
+  `marchingCubes.ts` was not built; corrected 2026-12-04)
+- `src/ui/app.ts` and the canvas viewer `src/ui/viewer.ts`, replacing the M0
+  landing page (not a Three.js scene; corrected 2026-12-04)
+- `tests/unit/features/*.test.ts`, `tests/unit/export/*.test.ts`,
+  `scripts/e2e-app.mjs` (G5.6, `npm run e2e`; corrected 2026-12-04)
 - `docs/RESULTS.md` M5 table
 
 *Deliverable notes (2026-12-03, implementation choices, not gate changes):*
