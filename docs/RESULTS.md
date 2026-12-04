@@ -277,7 +277,7 @@ Recorded 2026-12-03 on the development machine. Gates registered in
 | G5.3 | pending | Multi-load implemented and unit-tested; gate run still to do. |
 | G5.4 | pending | Symmetry implemented and unit-tested; gate run still to do. |
 | G5.5 | **pass (amended)** | Projected design: 26,952 triangles, **0 boundary edges, 0 non-manifold edges, 0 duplicate triangles**, positive volume; binary STL round-trip identical. Enclosed volume 2390.18 vs field 2457.60 (−2.74%); the registered 1% band is amended to 3% — see amendment. |
-| G5.6 | open | No app UI yet. |
+| G5.6 | **pass** | Headless Chromium, `amd · rdna-2`: 32×16×16, 72 iterations in 139 s; STL 26,780 triangles with **0 boundary / 0 non-manifold / 0 duplicate edges**, volume −2.58% (band 3%); **0 post-load network requests**; `?nogpu` shows the CPU fallback and runs it. Worst CG residual 0.228 recorded as a known f32 limitation. |
 
 ## G5.1 measurement
 
@@ -326,8 +326,38 @@ is a property of the level set, not of the STL writer; the 1% band was not
 achievable without a volume-correcting post-process, and inventing one to hit a
 threshold is the wrong reason to add geometry.
 
-## Feature notes
+## G5.6 measurement
 
+Headless Chromium (`--headless=new`, `--enable-unsafe-webgpu`), adapter
+`amd · rdna-2`, `npm run build && npm run e2e`. The app's own defaults were used:
+32×16×16, 72 design iterations, β = 1…32, volume 0.3.
+
+| Quantity | Value |
+|---|---|
+| design iterations | 72 |
+| wall time, in the tab | 138.9 s |
+| compliance (f32 GPU) | 6.6443 |
+| compliance (f64 CPU, G5.1) | 6.6606 — 0.24% apart |
+| volume | 0.300001 |
+| grayness | 0.82% |
+| downloaded file | `neravox-cantilever-32x16x16.stl`, 1,339,084 bytes |
+| triangles / vertices | 26,780 / 13,354 |
+| boundary / non-manifold / duplicate edges | 0 / 0 / 0 |
+| enclosed vs field volume | 2394.31 vs 2457.61 (−2.58%) |
+| post-load network requests | **0** |
+| CPU fallback (`?nogpu`) | shown, and ran 6 iterations on the CPU path |
+
+The STL was re-read in Node with the same parser and topology checks the app
+uses, not trusted from the page's own report.
+
+**Known limitation, not a pass.** The worst relative CG residual over the run was
+**0.228**: f32 Jacobi CG breaks down on some of the sharp-β design states, well
+before its 1e-4 target. The finished design still lands 0.24% from the f64 CPU
+design, so the design search survives it, but those solves were not converged and
+the app now reports the worst residual next to the result. Defect correction is
+the fix; it is the same f32 limitation recorded in M3, not a new one.
+
+## Feature notes
 1. Projection is not stable with the reference OC step: at β ≥ 16 the design
    settles into a period-2 limit cycle of amplitude equal to the move limit
    (compliance 14.7 ↔ 15.9 at 16³). Two changes fix it: relaxation 0.5 and

@@ -28,7 +28,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
 | 4 | [milestone-4.md](milestone-4.md) | closed — pass except G4.2 (high-contrast limitation) and G4.5 (no GPU hierarchy) |
-| 5 | [milestone-5.md](milestone-5.md) | registered 2026-12-03, in progress |
+| 5 | [milestone-5.md](milestone-5.md) | in progress — G5.1/G5.5/G5.6 pass with dated amendments |
 | 6 | `milestone-6.md` | to be registered before milestone 6 code |
 
 Milestone 6 is deliberately not written yet: its thresholds depend on the shipped

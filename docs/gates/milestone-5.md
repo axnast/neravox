@@ -1,7 +1,7 @@
 # Milestone 5 gates: features and the app
 
-**Status: IN PROGRESS** 2026-12-03. G5.1 and G5.5 pass with dated amendments;
-G5.2–G5.4 pending the gate runs; G5.6 open (no app UI yet).
+**Status: IN PROGRESS** 2026-12-04. G5.1, G5.5 and G5.6 pass with dated
+amendments; G5.2–G5.4 measurements are running at the pinned grid.
 
 M4 closed with the PCG-MG preconditioner working but the standalone high-contrast
 V-cycle still failing G4.2 (ρ ≈ 0.87; see `milestone-4.md`). M5 is not allowed to

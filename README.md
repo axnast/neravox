@@ -10,33 +10,49 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 3 of 6.** The 2D reference matches an independent Python
+> **Status: milestone 5 of 6.** The 2D reference matches an independent Python
 > port to ~1e-11; the 3D matrix-free PCG matches a dense reference, beam theory
-> and mesh refinement; the WebGPU operator and device-side PCG match the CPU
-> and run ~37× faster at 64³. Two gates are open: M1's published compliance
-> (the paper prints none) and M3's second-GPU check (this machine exposes one).
+> and mesh refinement; the WebGPU operator and device-side PCG match the CPU and
+> run ~37× faster at 64³. The app runs a 32×16×16 cantilever end-to-end on the
+> GPU and downloads a watertight STL. Open: M1's published compliance (the paper
+> prints none), M3's second-GPU check, and M4's high-contrast multigrid factor.
 > See [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/gates](docs/gates).
 
-## What it will do
+## What it does
 
 ```
 design space + supports + loads + volume budget
               │
               ▼
-     ┌─────────────────┐
-     │   SIMP loop     │   ← matrix-free hex8 K·u on the GPU
-     │  filter → project│
-     │  → OC update    │   ← PCG, multigrid preconditioned
-     └────────┬────────┘
+     ┌──────────────────┐
+     │    SIMP loop     │  ← matrix-free hex8 K·u on the GPU
+     │ filter → project │
+     │   → OC update    │  ← PCG, Jacobi (multigrid gated separately)
+     └────────┬─────────┘
               ▼
-        density field
+       density field
               │
               ▼
-   marching cubes → STL
+ marching tetrahedra → STL
 ```
 
 A brace that looks like bone, designed in a browser tab.
+
+## The app
+
+The page is the tool, not a demo. It runs the cantilever dev problem end to end:
+pick a grid (32×16×16 by default), a design iteration count, a volume fraction,
+and whether to run the Heaviside continuation. The design is solved on the GPU,
+shown in an orbitable canvas when the run finishes, and exported as a binary STL
+that is watertight by construction. Each run reports compliance, volume,
+grayness, CG iterations, the worst CG residual, triangle count, and the STL's
+volume error against the density field it came from.
+
+On this machine (AMD RDNA-2) the default 32×16×16 / 72-iteration run takes about
+**2.3 minutes** and produces a 26,780-triangle STL with zero boundary edges:
+6.6443 compliance, 0.82% gray, −2.58% enclosed-volume error. Without WebGPU the
+same card runs the CPU fallback at 16×8×8 and says so.
 
 ## Quick start
 
@@ -46,8 +62,9 @@ npm run dev        # open the printed URL in Chrome or Edge
 ```
 
 The page probes your adapter and reports the buffer limits that bound a solve on this
-machine. Download that report as JSON — it is what every benchmark record is stamped
-with.
+machine. Pick a grid, press **Run optimization**, then **Download STL**. The same
+report can be downloaded as JSON — it is what every benchmark record is stamped
+with. Without WebGPU the page runs the CPU fallback at 16×8×8 and says so.
 
 ```bash
 npm test           # unit tests + golden trajectories + chaos probe
@@ -57,17 +74,21 @@ npm run typecheck
 npm run build
 npm run solve:2d -- --problem mbb --plot
 npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20
+npm run solve:3d -- --nx 32 --ny 16 --nz 16 --iterations 72 --project --stl=design.stl
+npm run m5:bench   # G5.2-G5.4 feature gate measurements
 npm run verify:m2  # mesh-independence check (~2 min)
 npm run bench      # regenerate docs/BENCHMARKS.md from bench/results/
 npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
+npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/Edge)
 ```
 
 ## Requirements
 
 - **Runtime:** a WebGPU browser — Chrome or Edge 113+, or Safari 26+. Firefox is
-  behind a flag. Without WebGPU the page loads, explains why it cannot run, and
-  reports what the probe saw.
-- **Dev:** Node 20+. `npm run probe` needs Node 22+ (global `WebSocket`).
+  behind a flag. Without WebGPU the page runs a smaller problem on the CPU
+  fallback, and says which path it used.
+- **Dev:** Node 20+. `npm run probe` and `npm run e2e` need Node 22+ (global
+  `WebSocket`) and a local Chrome or Edge.
 
 ## Status
 
@@ -77,8 +98,8 @@ npm run probe      # headless device capture (needs Chrome/Edge, best-effort)
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid, 1M elements | **in progress** — G4.1 pass (ρ=0.151 at 32³), G4.2 fail (high contrast); G4.3/G4.4 pending sign-off |
-| 5 | Heaviside, passive regions, multi-load, symmetry, UI | planned |
+| 4 | Geometric multigrid, 1M elements | **closed** — G4.1/G4.4 pass; G4.2 is a documented high-contrast limitation; G4.3/G4.5 over the runtime budget |
+| 5 | Heaviside, passive regions, multi-load, symmetry, UI | **in progress** — G5.1, G5.5, G5.6 pass; G5.2–G5.4 at the pinned grid |
 | 6 | Public app, docs, benchmark report | planned |
 
 Each milestone has pass/fail gates written down **before** the code they judge.
@@ -91,34 +112,33 @@ Short version; the normative description is [docs/METHOD.md](docs/METHOD.md).
 - **Voxel hex8, matrix-free.** One 24×24 element stiffness matrix, reused
   everywhere. The global stiffness matrix is never assembled — `K·u` is computed
   element by element, which is what makes a million elements fit in GPU memory.
-- **PCG with geometric multigrid.** Jacobi first for correctness, then a V-cycle
-  preconditioner. Mesh-independent iteration counts are the difference between a
-  demo and a tool.
+- **PCG.** Jacobi-preconditioned, device-side, with a measured true residual. A
+  geometric-multigrid V-cycle is implemented and gated separately (M4): it is
+  mesh-independent at uniform density, but the high-contrast factor is a recorded
+  limitation, so the shipped app runs the Jacobi path.
 - **SIMP + optimality criteria** with a density filter and Heaviside projection
   under continuation.
 - **Precision is the main risk.** No `f64` in WebGPU, and topology optimization has
   an enormous stiffness contrast. The escalation plan is in METHOD §7 rather than
   discovered half-way through.
-- **STL out.** Marching cubes at 0.5 on a node-averaged field, light Taubin
-  smoothing, watertightness check, binary STL.
+- **STL out.** Marching tetrahedra at 0.5 on the element field, a volume check,
+  and a binary STL. The shared-diagonal tetrahedral split makes the surface
+  watertight by construction, so no repair pass is needed.
 
 ## Repository layout
 
 ```
 src/core/     grid, mesh, element matrices, fields
 src/fem/      matrix-free operators, CPU kernels, problem definitions
-src/sim/      filter, projection, optimality criteria, driver
+src/sim/      filter, projection, passive regions, symmetry, OC
 src/solver/   PCG, Jacobi, multigrid, dense reference solve
-src/gpu/      device probe, WebGPU operators, WGSL pipelines
-src/io/       marching cubes, STL, project files
-src/ui/       Three.js scene and panels
+src/gpu/      device probe, WebGPU operators, WGSL pipelines, GPU SIMP driver
+src/export/   marching tetrahedra, topology checks, binary STL
+src/ui/       DOM builder, canvas viewer, design card
 reference/    literal 2D reference port and golden trajectories
 bench/        harness and recorded runs
 docs/         method, design log, roadmap, gates, benchmark report
 ```
-
-`src/core`, `src/gpu` and `src/ui` exist today. Everything else is created by the
-milestone that needs it — no placeholder modules.
 
 ## Validation policy
 

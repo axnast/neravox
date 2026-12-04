@@ -38,8 +38,11 @@ objective `Σ wₖ fₖᵀuₖ`. v1's UI exposes one case; the solver does not n
 golden generator. A second toolchain would add build complexity and buy no gate we
 have written. Explicit non-goal for v1.
 
-**D9 — No UI framework.** Three.js plus plain TypeScript panels. The interface is a
+**D9 — No UI framework.** Plain TypeScript panels. The interface is a
 form and an orbit camera; a framework is bundle weight and version churn.
+*(Amended 2026-12-04: the viewer is a canvas rasteriser, not a Three.js scene.
+The surface is drawn straight from the extracted geometry, so the app ships 65 kB
+of JS with no runtime dependency. The no-framework part is unchanged.)*
 
 **D10 — Benchmarks are documents with provenance.** A record carries the adapter,
 the limits, the commit and the timestamp, and the docs are generated from records.
@@ -71,9 +74,12 @@ never has to be split.
 - **Headless WebGPU in CI.** One day at milestone 3 to try Chrome + SwiftShader under
   Playwright. If it works, the parity tests gate every PR; if not, they run locally
   and the device report goes into the record.
-- **Marching cubes resolution during iteration.** Half-resolution previews every 5
-  iterations versus a full isosurface only on demand. Decided by measured UI frame
-  time at milestone 5.
+- **Isosurface resolution during iteration.** Half-resolution previews every 5
+  iterations versus a full surface only on demand. Decided by measured UI frame
+  time at milestone 5. *(Resolved 2026-12-04: the surface is extracted once, when
+  the run ends, because extracting a 32×16×16 surface takes a fraction of a
+  second and the viewer only needs the final design. No preview during
+  iteration.)*
 
 ## Resolved
 
