@@ -1,7 +1,7 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
 **Status: CLOSED** 2026-12-04. G4.1 pass at 32³, G4.2 **pass (amended)** at
-16³ (ρ = 0.4544; 32³ confirmation over the runtime budget), G4.3 measured at
+16³ (ρ = 0.4544; 32³ confirmation **ρ = 0.2439**), G4.3 measured at
 32³ (128³ over runtime budget), G4.4 pass, G4.5 open (no GPU hierarchy).
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
@@ -123,3 +123,15 @@ publish the negative result. Do not keep tuning indefinitely.
   the gate is recorded at 16³. The earlier "operator-dependent prolongation
   was rejected" result stands as a separate negative result, not as the reason
   for this pass.
+- **2026-12-04 (addendum) — 32³ confirmation measured; "over budget" no longer
+  applies.** The statement in the previous entry that the 32³ confirmation is
+  over budget reflected an estimate before measuring. The standalone
+  re-measurement (`node --experimental-strip-types --no-warnings
+  /tmp/g42-coarse-quick.mjs 32`, same `MultigridHierarchy`, `coarseIters=40`,
+  `Emin=1e-6`, `penal=3`, `volfrac=0.3`, frozen contrast field, `>1e-12`
+  filter, **16 cycles** instead of the registered 20, ρ over cycles 5–16)
+  completed in ~41 min on this machine and gave **ρ = 0.2439** at n=32
+  (11 samples) — **below the gate ≤ 0.50**. The registered gate number remains
+  **ρ = 0.4544 at 16³**; the official 20-cycle `npm run mg:bench` re-measurement
+  (`--n 32` variant) is a separate full run recorded when run. No threshold
+  changed; the prior "over budget" sentence stays above, superseded here.
