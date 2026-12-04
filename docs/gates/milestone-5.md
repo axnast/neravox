@@ -65,8 +65,9 @@ measured, not asserted, and every number is recorded with the same
 
 ## Held-out set
 
-The held-out problems registered in `milestone-1.md` (bridge, L-bracket, torsion
-block, mounting plate) are **not** run in M5. Feature code is developed and tuned
+The held-out problems (bridge, L-bracket, torsion block, mounting plate;
+named here + in `milestone-1.md`, concretely **defined** in `milestone-6.md`,
+corrected 2026-12-04) are **not** run in M5. Feature code is developed and tuned
 on the dev set only (2D MBB, 2D/3D cantilever). Running a held-out problem before
 M6 invalidates the M6 evaluation.
 
