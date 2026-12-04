@@ -200,8 +200,8 @@ document.
 |------|--------|----------|
 | G4.1 | **pass** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.151** at 32³ (gate ≤ 0.20); 8 pre-floor samples averaged. The 128³ measurement exceeded the practical runtime budget and is pending; G4.1's dev-grid criterion is met. |
 | G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4544** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50). Gate measured at 16³; 32³ confirmation **ρ = 0.2439** at n=32 (standalone re-measurement, 16-cycle variant, 2026-12-04; official `npm run mg:bench` re-run separate). Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
-| G4.3 | **pending** | PCG-MG iterations to a measured 1e-6 relative residual: **5** at 32³ (uniform), **41** at 32³ (contrast); gate ≤ 20 at 128³, growth ≤1.5× from 32³ to 128³ (128³ measurement over runtime budget, pending). |
-| G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **3.69e-7** (gate < 1e-5); MG 89 iters vs Jacobi 971 iters, both ≈9.5e-7 residual. |
+| G4.3 | **measured at 32³; 128³ over budget** | PCG-MG iterations to a measured 1e-6 relative residual: **5** at 32³ (uniform), **15** at 32³ (contrast, `npm run mg:bench -- --n 32`, 2026-12-04; was **41** before the G4.2 density-restriction fix); gate ≤ 20 at 128³, growth ≤1.5× from 32³ to 128³ (128³ measurement over runtime budget, pending). |
+| G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
 | G4.5 | **open** | No GPU hierarchy built yet; CPU-only validation so far. |
 
 ## G4.2 resolved: the coarse levels were stagnating (2026-12-04)
@@ -235,7 +235,7 @@ PCG, preconditioned by the rest of the V-cycle, before prolonging the
 correction. With `coarseIters = 40` that solve converges in **31 iterations to
 3.5e-11**, and the standalone V-cycle reaches **ρ = 0.4544** (samples 5–16,
 gate ≤ 0.50). `mg-bench.mjs` uses that option for G4.2; the default remains the
-original recursion, so G4.1/G4.3/G4.4 and the app are unchanged.
+original recursion. G4.1 (uniform density) is unchanged; the contrast-driven G4.3 and G4.4 are actually **improved** by the same density-restriction order fix (G4.3@32³ 41→15 iters; G4.4@64³ MG 89→15 iters, solRel 3.69e-7→2.945e-7, `npm run mg:bench -- --n 32`, 2026-12-04); `coarseIters` is used only for G4.2. (An earlier version of this note claimed G4.3/G4.4 unchanged; corrected 2026-12-04.)
 
 Cost: about 12.5 s per V-cycle at 16³ versus 0.8 s without the iterative coarse
 solve. **32³ confirmation (2026-12-04):** the standalone re-measurement at n=32

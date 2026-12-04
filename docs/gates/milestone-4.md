@@ -135,3 +135,16 @@ publish the negative result. Do not keep tuning indefinitely.
   **ρ = 0.4544 at 16³**; the official 20-cycle `npm run mg:bench` re-measurement
   (`--n 32` variant) is a separate full run recorded when run. No threshold
   changed; the prior "over budget" sentence stays above, superseded here.
+- **2026-12-04 (official full-grid run recorded).** `npm run mg:bench -- --n 32`
+  (no `--quick`, official 20-cycle `convergenceFactor`, `N=32`, saved to
+  `D:\tmp\mg-full32-20261204-173411.jsonl`) completed and confirms everything:
+  **G4.1@32³ ρ=0.1512** (run twice; `--n 32` ⇒ `[32,32]`, redundant; 128³ not
+  run); **G4.2@16³ ρ=0.4556** and **G4.2@32³ ρ=0.2439** (11 samples,
+  `coarseIters=40`, both ≤ 0.50; the official harness prints **0.4556 @16³** vs
+  my standalone scratch **0.4544** — same code, 20 vs 16 cycles; both recorded,
+  gate unaffected); **G4.3@32³ 15 iters, converged, res 5.22e-7** (was 41
+  before the G4.2 density-restriction fix; registered 128³ remains over
+  budget); **G4.4@64³ solRel 2.945e-7 < 1e-5, MG 15 vs Jacobi 971** (was MG 89,
+  solRel 3.69e-7; the `setDensity` order fix helps G4.3/G4.4 too, correcting my
+  earlier "unchanged" note). The 32³ G4.2 confirmation ρ = 0.2439 stands. No
+  thresholds changed.
