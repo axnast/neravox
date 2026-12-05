@@ -1,0 +1,131 @@
+{
+  "tool": "neravox",
+  "schema": 1,
+  "kind": "solve",
+  "timestamp": "2026-12-05T14:32:42.061Z",
+  "source": "actual-browser-app",
+  "e2e": true,
+  "gate": "G5.6",
+  "problem": "cantilever-app",
+  "grid": "32x16x16",
+  "elements": 8192,
+  "dof": null,
+  "iterations": 72,
+  "cgIterations": null,
+  "solveMs": null,
+  "optimizerMs": 131329.09999999963,
+  "wallMsInsideApp": 131329.09999999963,
+  "ms": 131540,
+  "volumeFraction": 0.3000006294010193,
+  "compliance": 6.644277733945114,
+  "grayness": 0.0081787109375,
+  "worstResidual": 0.22763686793745555,
+  "adapter": {
+    "vendor": "amd",
+    "architecture": "rdna-2",
+    "device": "",
+    "description": ""
+  },
+  "fallbackAdapter": false,
+  "gitSha": "7f114030b328e64237898502e4db2c1304bda512",
+  "path": "gpu",
+  "mesh": {
+    "vertexCount": 13354,
+    "triangleCount": 26780,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "duplicateTriangles": 0,
+    "volume": 2394.3052623771896
+  },
+  "meshProblems": [],
+  "stl": {
+    "file": "neravox-cantilever-32x16x16.stl",
+    "bytes": 1339084,
+    "triangles": 26780,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "duplicateTriangles": 0,
+    "volume": 2394.305254510395,
+    "fieldVolume": 2457.60515605315,
+    "volumeErrorPct": -2.58,
+    "problems": []
+  },
+  "postLoadRequests": 0,
+  "zeroPostLoadRequests": true,
+  "cpuFallback": {
+    "shown": true,
+    "text": "Design spaceidledrag to orbit · scroll to zoomGrid32 × 16 × 16 (gate size)16 × 8 × 8 (quick)48 × 24 × 24 (slow)Design iterationsVolume fractionHeaviside projection (β 1 → 32)WebGPU is unavailable, so this build runs the ",
+    "path": "cpu"
+  },
+  "notes": [
+    "ran 72 design iterations in 131.5 s"
+  ],
+  "machine": {
+    "hostname": "MagicBook14",
+    "platform": "win32",
+    "arch": "x64",
+    "release": "10.0.26300",
+    "node": "v24.19.0",
+    "cpus": 12,
+    "cpuModel": "AMD Ryzen 5 5500U with Radeon Graphics         ",
+    "totalMemoryBytes": 16469520384,
+    "freeMemoryBytesAtStart": 6283853824,
+    "tmpdir": "C:\\Users\\Ayan\\AppData\\Local\\Temp"
+  },
+  "provenance": {
+    "gitSha": "7f114030b328e64237898502e4db2c1304bda512",
+    "commit": "7f114030b328e64237898502e4db2c1304bda512",
+    "commitTime": "2026-12-05T20:00:00+05:30",
+    "commitSubject": "feat: add actual-browser end-to-end benchmark record emitter",
+    "branch": "main",
+    "remote": "https://github.com/axnast/neravox.git",
+    "insideWorkTree": true,
+    "dirty": false,
+    "sourceTree": "clean",
+    "appBuildCommit": "7f114030b328e64237898502e4db2c1304bda512",
+    "recordGeneratedAt": "2026-12-05T14:32:42.061Z",
+    "command": "npm run e2e:bench",
+    "workingDirectory": "D:\\oc3",
+    "dist": "D:\\oc3\\dist",
+    "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "adapter": {
+      "vendor": "amd",
+      "architecture": "rdna-2",
+      "device": "",
+      "description": ""
+    },
+    "fallbackAdapter": false,
+    "limits": {
+      "maxStorageBufferBindingSize": 2147483644,
+      "maxBufferSize": 2147483648,
+      "maxStorageBuffersPerShaderStage": 8,
+      "maxStorageTexturesPerShaderStage": 4,
+      "maxSamplersPerShaderStage": 16,
+      "maxBindGroups": 4,
+      "maxComputeWorkgroupStorageSize": 16384,
+      "maxComputeInvocationsPerWorkgroup": 256,
+      "maxComputeWorkgroupSizeX": 256,
+      "maxComputeWorkgroupSizeY": 256,
+      "maxComputeWorkgroupSizeZ": 64,
+      "maxComputeWorkgroupsPerDimension": 65535,
+      "maxUniformBufferBindingSize": 65536,
+      "maxTextureDimension2D": 8192
+    },
+    "features": [
+      "core-features-and-limits"
+    ],
+    "machine": {
+      "hostname": "MagicBook14",
+      "platform": "win32",
+      "arch": "x64",
+      "release": "10.0.26300",
+      "node": "v24.19.0",
+      "cpus": 12,
+      "cpuModel": "AMD Ryzen 5 5500U with Radeon Graphics         ",
+      "totalMemoryBytes": 16469520384,
+      "freeMemoryBytesAtStart": 6283853824,
+      "tmpdir": "C:\\Users\\Ayan\\AppData\\Local\\Temp"
+    }
+  }
+}

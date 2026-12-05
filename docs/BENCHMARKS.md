@@ -23,6 +23,7 @@ One row per end-to-end optimization run, including the M6 held-out pass.
 | 2026-12-05 12:25 | l-bracket | 32x32x16 | 16,384 | 504 | — | 1025.3 s | CPU f64 reference (Node) | `23110f3` |
 | 2026-12-05 12:25 | mounting-plate | 32x32x8 | 8,192 | 135 | — | 142.0 s | CPU f64 reference (Node) | `23110f3` |
 | 2026-12-05 12:25 | torsion-block | 32x16x16 | 8,192 | 274 | — | 268.7 s | CPU f64 reference (Node) | `23110f3` |
+| 2026-12-05 14:32 | cantilever-app | 32x16x16 | 8,192 | — | — | 131.5 s | amd | `7f11403` |
 <!-- bench:end -->
 
 ## What gets recorded
@@ -53,6 +54,20 @@ npm run build && npm run probe
 
 `npm run probe` is best-effort: some machines expose no WebGPU adapter in headless
 mode. An interactive capture is authoritative; the headless path is convenience.
+
+### Actual browser application solve
+
+```bash
+npm run e2e:bench
+```
+
+Builds the real app, drives it in headless Chrome/Edge, runs the shipped
+`32x16x16` cantilever for 72 iterations on WebGPU, downloads and independently
+re-checks STL, verifies no post-load requests and CPU fallback, then writes a
+**machine-and-commit-stamped `kind:"solve"` record** to `bench/results/` and
+regenerates this report. Requires Node 22+, Chrome/Edge, WebGPU; `CHROME_PATH`
+can point to a browser. `fallbackAdapter`/`isFallbackAdapter` is recorded;
+fallback/software runs are not performance claims.
 
 ## How to read it
 

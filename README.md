@@ -20,7 +20,8 @@ no server, nothing uploaded.
 > ≤ 0.49%. Open: M1's published compliance (the paper prints none), M3's
 > second-GPU check, G4's 128³ scaling and GPU hierarchy, and the optional physical
 > print (G6.5) — protocol and STLs are in [docs/PHYSICAL.md](docs/PHYSICAL.md).
-> See [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
+> See [docs/TECHNICAL-OVERVIEW.md](docs/TECHNICAL-OVERVIEW.md),
+> [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/gates](docs/gates).
 
 ## What it does
@@ -145,7 +146,7 @@ src/export/   marching tetrahedra, topology checks, binary STL
 src/ui/       DOM builder, canvas viewer, design card
 reference/    literal 2D reference port and golden trajectories
 bench/        harness and recorded runs
-docs/         method, design log, roadmap, gates, benchmark report
+docs/         method, design log, roadmap, gates, benchmark report, technical overview
 ```
 
 Project files: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md),

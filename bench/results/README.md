@@ -78,3 +78,18 @@ fraction), `mesh` (topology, STL byte count, field/enclosed volume and the
 volume error), and `provenance` (git sha, device, runtime, date, command, the
 frozen pipeline options). The `gitSha`, `adapter` and `timestamp` are usable by
 `npm run bench` without special-casing.
+
+### Actual-browser `solve` records
+
+`scripts/e2e-bench.mjs` (`npm run e2e:bench`) runs `scripts/e2e-app.mjs`
+against the real shipped app in headless Chrome/Edge and writes `kind: "solve"`
+with `source: "actual-browser-app"`, `e2e: true`, `gate: "G5.6"`,
+`problem: "cantilever-app"`, `path`, `ms`, `optimizerMs`, `wallMsInsideApp`,
+`compliance`, `volumeFraction`, `grayness`, `worstResidual`, mesh/STL stats,
+`zeroPostLoadRequests`, `cpuFallback`, `fallbackAdapter`, `adapter`, `gitSha`,
+and `provenance`. `machine` records hostname/platform/arch/OS/Node/CPU/memory;
+`provenance` records commit + `commitTime`, branch, remote, `dirty`,
+`appBuildCommit`, `command`, `browser`, `userAgent`, `limits`, `features`,
+`recordGeneratedAt`. Optional unavailable fields such as `dof`, `cgIterations`
+or `solveMs` are `null`, not `0`. The `gitSha` is the app build commit, which
+may differ from the later commit that stores the record.
