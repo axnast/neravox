@@ -29,7 +29,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
 | 4 | [milestone-4.md](milestone-4.md) | closed — G4.1/G4.2/G4.4 pass (G4.2 amended 2026-12-04); G4.3 128³ over budget, G4.5 open |
 | 5 | [milestone-5.md](milestone-5.md) | closed — all six gates measured; G5.1/G5.5/G5.6 with dated amendments |
-| 6 | [milestone-6.md](milestone-6.md) | registered 2026-12-04 (before any M6 code); G6.1 no-tuning held-out eval pending; held-out set **proposed** (milestone-1 references it but does not define it); see also note below |
+| 6 | [milestone-6.md](milestone-6.md) | evaluated 2026-12-05 — G6.1–G6.4 pass; G6.5 not tested (no printer; STLs + protocol delivered) |
 
 Milestone 6 is now registered in milestone-6.md (2026-12-04, before any M6
 code or held-out run). Its gates are registered after the shipped M1-M5 feature

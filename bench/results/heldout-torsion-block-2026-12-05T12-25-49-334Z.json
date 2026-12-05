@@ -1,0 +1,69 @@
+{
+  "tool": "neravox",
+  "schema": 1,
+  "kind": "solve",
+  "timestamp": "2026-12-05T12:25:49.334Z",
+  "heldOut": true,
+  "gate": "G6.1",
+  "heldOutId": "H3",
+  "problem": "torsion-block",
+  "grid": "32x16x16",
+  "elements": 8192,
+  "dof": 27744,
+  "h": 1,
+  "iterations": 72,
+  "cgIterations": 274,
+  "solverConverged": true,
+  "designChangeConverged": false,
+  "ms": 268745,
+  "compliance": 0.023848451113507176,
+  "volumeFraction": 0.30000025537280095,
+  "targetVolumeFraction": 0.3,
+  "volumeError": 2.5537280096132875e-7,
+  "grayness": 0.000488,
+  "adapter": {
+    "description": "CPU f64 reference (Node)"
+  },
+  "fallbackAdapter": false,
+  "passive": null,
+  "mesh": {
+    "triangles": 31472,
+    "vertices": 15734,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "duplicateTriangles": 0,
+    "stlBytes": 1573684,
+    "volume": 2447.0261898514023,
+    "fieldVolume": 2457.6020920139854,
+    "volumeErrorPct": -0.4303,
+    "roundTripVolumeErrorPct": -0.4303,
+    "watertight": true,
+    "problems": []
+  },
+  "provenance": {
+    "gitSha": "23110f335b499a1b61fd9adad20348089b65cfe6",
+    "device": "CPU",
+    "adapterInfo": null,
+    "limits": null,
+    "runtime": "node v24.19.0 win32 x64",
+    "date": "2026-12-05T12:25:49.334Z",
+    "command": "npm run m6:heldout",
+    "pipeline": {
+      "maxIterations": 72,
+      "projection": {
+        "betas": [
+          1,
+          2,
+          4,
+          8,
+          16,
+          32
+        ],
+        "iterationsPerBeta": 12
+      },
+      "cgTolerance": 0.0001,
+      "cgMaxIterations": 2000,
+      "volumeTolerance": 0.0001
+    }
+  }
+}

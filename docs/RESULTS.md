@@ -413,3 +413,87 @@ the fix; it is the same f32 limitation recorded in M3, not a new one.
    right-hand sides differ. `evaluateCompliance` scores a finished design against
    every case for G5.3.
 
+# Milestone 6 results
+
+**Status 2026-12-05: G6.1–G6.4 pass; G6.5 not tested (no printer).** The gates
+were registered on 2026-12-04 in [`gates/milestone-6.md`](gates/milestone-6.md)
+before any M6 code or held-out run. The held-out definitions were confirmed by
+the user on 2026-12-05; two internal contradictions (H2's load face sat in the
+passive void, H4 said "k=0, all k") were corrected **before the first run** and
+are recorded as dated amendments, not silent edits.
+
+## Gates
+
+| Gate | Result | Evidence |
+|---|---|---|
+| G6.1 | **pass** | one no-tuning pass of `npm run m6:heldout`; four records in `bench/results/heldout-*.json`, all watertight, volume error ≤ 7.8e-7, PCG converged every design step |
+| G6.2 | **pass** | `npm run bench` regenerated `docs/BENCHMARKS.md`; `npm run bench:check` = 5 records valid, 0 problems |
+| G6.3 | **pass** | `npm run build` clean; GitHub Pages workflow deploys `dist/`; `npm run e2e` on headless Chromium/WebGPU: 72 iterations in 96.7 s, STL watertight, 0 post-load requests, CPU fallback shown under `?nogpu` |
+| G6.4 | **pass** | README, ROADMAP, RESULTS, gate docs updated to measured numbers |
+| G6.5 | **not tested** | no printer in this environment; `bench/stl/*.stl` + [`PHYSICAL.md`](PHYSICAL.md) protocol delivered |
+
+## G6.1 — held-out set
+
+One pass, shipped defaults (72 iterations, β = 1,2,4,8,16,32 at 12/β, f64 PCG
+tolerance 1e-4, `cgMaxIterations` 2000, volume tolerance 1e-4). Common provenance
+`{gitSha: 23110f3, device: "CPU", adapterInfo: null, limits: null,
+date: 2026-12-05T12:25:49Z}`. Command: `npm run m6:heldout`.
+
+| Case | Grid | Elements | DOF | CG its | Wall | Compliance | Volume error | Grayness | STL tris | STL vol err | Watertight |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H1 bridge | 32×16×8 | 4,096 | 15,045 | 194 | 94.0 s | 1.017896 | 7.74e-7 | 0.488% | 11,664 | −1.23% | yes |
+| H2 L-bracket | 32×32×16 | 16,384 | 53,856 | 504 | 1025.3 s | 4.272033 | 6.34e-8 | 0.006% | 26,720 | −0.31% | yes |
+| H3 torsion block | 32×16×16 | 8,192 | 27,744 | 274 | 268.7 s | 0.023848 | 2.55e-7 | 0.049% | 31,472 | −0.43% | yes |
+| H4 mounting plate | 32×32×8 | 8,192 | 29,295 | 135 | 142.0 s | 1.696655 | 3.91e-7 | 0.098% | 16,896 | −0.81% | yes |
+
+- Every STL: 0 boundary edges, 0 non-manifold edges, 0 duplicate triangles,
+  positive signed volume, identical re-parsed topology, enclosed volume within
+  1.23% of the field (G5.5 band 3%).
+- H2 passive region: 4096 void elements, **max passive deviation 0**, material
+  volume fraction 0.30000008 (the registered target is 30% of the L, i.e. 22.5%
+  of the enclosing block; measured global volume fraction 0.22500006).
+- **Honest negative:** `designChangeConverged` is false for all four: the
+  `change ≤ 0.01` design criterion was not reached inside the shipped 72-iteration
+  budget. This is not a solver failure — every PCG solve converged (max 504
+  iterations against the 2000 cap) — but it is recorded rather than rounded up.
+
+## G6.2 — benchmark report
+
+`bench/results/` now holds four `solve` records plus the original device probe.
+`npm run bench` writes them into `docs/BENCHMARKS.md`; `npm run bench:check`
+reports **5 records valid, 0 problems**. Each solve row carries the device
+(`CPU f64 reference`) and commit `23110f3`.
+
+## G6.3 — deployment and app
+
+- `npm run build` → `dist/` (65.4 kB JS / 21.8 kB gzip, 6.6 kB CSS).
+- `.github/workflows/deploy.yml` builds and publishes `dist/` to GitHub Pages.
+- `npm run e2e`: headless Chromium on `amd · rdna-2`; 32×16×16, 72 iterations,
+  96.7 s; 26,780-triangle STL, 0 boundary/non-manifold edges, −2.58% volume;
+  **0 requests after load**; `?nogpu` shows and runs the CPU fallback. Worst CG
+  true residual 0.2276 is the known f32 ceiling (G5.6), unchanged.
+
+## Bugs found and fixed during M6
+
+1. **`PASSIVE_VOID` was exported as `0`** while every consumer (and the header
+   comment) treats `-1` as void and `0` as designable. The constant was unused
+   until H2 needed it; fixing it to `-1` exposed no behaviour change because the
+   existing code used the literal. The H2 mask test now covers it.
+2. **Harness full-path bug:** the registered-grid branch passed `undefined` to
+   the problem builders (the quick branch had explicit dims). It crashed before
+   any solve; fixed and re-run. No held-out result existed before the fix.
+3. **Two contradictory held-out definitions**, corrected pre-run (see above).
+
+## Commands
+
+```bash
+npm run m6:heldout          # G6.1, full held-out pass (writes records + STL)
+npm run bench               # G6.2, regenerate docs/BENCHMARKS.md
+npm run bench:check         # G6.2, validate records
+npm run build               # G6.3
+npm run e2e                 # G6.3, headless app + no-post-load-request check
+npm test                    # 22 files, 86 tests
+```
+
+
+

@@ -68,3 +68,13 @@ onward; the fields below are the agreed shape, not yet produced.
 | `adapter` | object | Copied from the matching device probe. |
 | `gitSha` | string | Commit the binary was built from. |
 | `fallbackAdapter` | boolean | Must be `false` for any published number. |
+
+### Held-out `solve` records
+
+`scripts/m6-heldout.mjs` (G6.1) writes the same shape with a few additions:
+`heldOut: true`, `heldOutId` (`H1`–`H4`), `targetVolumeFraction`, `volumeError`,
+`grayness`, `passive` (H2 only: element count, max deviation, material volume
+fraction), `mesh` (topology, STL byte count, field/enclosed volume and the
+volume error), and `provenance` (git sha, device, runtime, date, command, the
+frozen pipeline options). The `gitSha`, `adapter` and `timestamp` are usable by
+`npm run bench` without special-casing.

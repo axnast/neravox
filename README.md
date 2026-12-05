@@ -10,12 +10,16 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 5 of 6.** The 2D reference matches an independent Python
-> port to ~1e-11; the 3D matrix-free PCG matches a dense reference, beam theory
-> and mesh refinement; the WebGPU operator and device-side PCG match the CPU and
-> run ~37× faster at 64³. The app runs a 32×16×16 cantilever end-to-end on the
-> GPU and downloads a watertight STL. Open: M1's published compliance (the paper
-> prints none), M3's second-GPU check, G4's 128³ scaling and GPU hierarchy.
+> **Status: milestone 6 of 6 — shipped.** The 2D reference matches an independent
+> Python port to ~1e-11; the 3D matrix-free PCG matches a dense reference, beam
+> theory and mesh refinement; the WebGPU operator and device-side PCG match the
+> CPU and run ~37× faster at 64³. The app runs a 32×16×16 cantilever end-to-end on
+> the GPU and downloads a watertight STL. The four registered held-out problems
+> (bridge, L-bracket, torsion block, mounting plate) were evaluated once with the
+> shipped pipeline and no tuning: all watertight, volume error ≤ 7.8e-7, grayness
+> ≤ 0.49%. Open: M1's published compliance (the paper prints none), M3's
+> second-GPU check, G4's 128³ scaling and GPU hierarchy, and the optional physical
+> print (G6.5) — protocol and STLs are in [docs/PHYSICAL.md](docs/PHYSICAL.md).
 > See [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/gates](docs/gates).
 
@@ -100,7 +104,7 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid, 1M elements | **pass at the dev grid** — G4.1/G4.2/G4.4 pass (G4.2 amended; **ρ = 0.4544 @16³, 0.2439 @32³** vs gate ≤ 0.50); G4.3 128³ over budget, G4.5 open |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | **closed** — G5.1–G5.6 all measured; G5.1/G5.5/G5.6 with dated amendments |
-| 6 | Public app, docs, benchmark report | planned |
+| 6 | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; STLs + protocol delivered) |
 
 Each milestone has pass/fail gates written down **before** the code they judge.
 See [docs/gates](docs/gates) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).

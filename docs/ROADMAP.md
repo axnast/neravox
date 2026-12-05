@@ -12,7 +12,7 @@ code exists.
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
 | 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.2 (high-contrast limitation, documented) and G4.5 (no GPU hierarchy); G4.3 measured at 32³, 128³ over budget |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
-| 6 | Ship | Public app, docs, benchmark report, held-out evaluation | planned |
+| 6 | Ship | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; artifacts delivered) |
 
 ## Milestone 0 — scaffold
 
@@ -101,6 +101,13 @@ enabled where it wins.
 Public deployment, complete documentation, the benchmark report generated from
 records, one evaluation pass over the held-out set, and — if the printer cooperates —
 an optimized bracket and an equal-mass baseline, loaded and measured.
+
+Delivered: all four held-out problems implemented and evaluated once with the
+shipped pipeline (no tuning) on 2026-12-05; records in `bench/results/`,
+report regenerated in `BENCHMARKS.md`; the app builds and the Pages workflow
+deploys it. The physical print (G6.5) is **not tested** — no printer in the build
+environment — but the STLs and the measurement protocol are in `bench/stl/` and
+[`PHYSICAL.md`](PHYSICAL.md).
 
 ## Non-goals for v1
 

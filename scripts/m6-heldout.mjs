@@ -114,6 +114,7 @@ function summarize(id, slug, problem, result, passive) {
     timestamp: STAMP,
     heldOut: true,
     gate: "G6.1",
+    gitSha: SHA,
     heldOutId: id,
     problem: slug,
     grid: `${nx}x${ny}x${nz}`,

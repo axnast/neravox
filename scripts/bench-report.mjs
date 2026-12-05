@@ -124,17 +124,21 @@ function render(records) {
 
   const solveTable = table(
     ["Captured (UTC)", "Problem", "Grid", "Elements", "CG its", "Solve", "Total", "Device", "Commit"],
-    solves.map((r) => [
-      shortDate(r.timestamp),
-      r.problem,
-      r.grid,
-      typeof r.elements === "number" ? r.elements.toLocaleString("en-US") : r.elements,
-      r.cgIterations,
-      typeof r.solveMs === "number" ? `${r.solveMs.toFixed(1)} ms` : "—",
-      typeof r.ms === "number" ? `${r.ms.toFixed(1)} ms` : r.ms,
-      r.adapter?.description || r.adapter?.vendor || "—",
-      r.gitSha ? `\`${String(r.gitSha).slice(0, 7)}\`` : "—",
-    ]),
+    solves.map((r) => {
+      const sha = r.gitSha ?? r.provenance?.gitSha;
+      const device = r.adapter?.description || r.adapter?.vendor || r.provenance?.device || "—";
+      return [
+        shortDate(r.timestamp),
+        r.problem,
+        r.grid,
+        typeof r.elements === "number" ? r.elements.toLocaleString("en-US") : r.elements,
+        r.cgIterations,
+        typeof r.solveMs === "number" ? `${r.solveMs.toFixed(1)} ms` : "—",
+        typeof r.ms === "number" ? (r.ms >= 1000 ? `${(r.ms / 1000).toFixed(1)} s` : `${r.ms.toFixed(1)} ms`) : r.ms,
+        device,
+        sha ? `\`${String(sha).slice(0, 7)}\`` : "—",
+      ];
+    }),
   );
 
   return [
@@ -147,7 +151,7 @@ function render(records) {
     "",
     "### Solves",
     "",
-    "One row per end-to-end optimization run. Empty until milestone 2.",
+    "One row per end-to-end optimization run, including the M6 held-out pass.",
     "",
     solveTable,
   ].join("\n");

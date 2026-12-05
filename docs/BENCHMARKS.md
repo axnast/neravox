@@ -15,11 +15,14 @@ hardware with these limits.
 
 ### Solves
 
-One row per end-to-end optimization run. Empty until milestone 2.
+One row per end-to-end optimization run, including the M6 held-out pass.
 
 | Captured (UTC) | Problem | Grid | Elements | CG its | Solve | Total | Device | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| _no runs recorded_ | | | | | | | | |
+| 2026-12-05 12:25 | bridge | 32x16x8 | 4,096 | 194 | — | 94.0 s | CPU f64 reference (Node) | `23110f3` |
+| 2026-12-05 12:25 | l-bracket | 32x32x16 | 16,384 | 504 | — | 1025.3 s | CPU f64 reference (Node) | `23110f3` |
+| 2026-12-05 12:25 | mounting-plate | 32x32x8 | 8,192 | 135 | — | 142.0 s | CPU f64 reference (Node) | `23110f3` |
+| 2026-12-05 12:25 | torsion-block | 32x16x16 | 8,192 | 274 | — | 268.7 s | CPU f64 reference (Node) | `23110f3` |
 <!-- bench:end -->
 
 ## What gets recorded
