@@ -1,7 +1,7 @@
 # Reference implementation (milestone 1)
 
 This directory is the external anchor for the 2D solver. It is **not** part of the
-shipped application and is not MIT-licensed — see [`NOTICE`](NOTICE).
+shipped application and is not covered by the project license — see [`NOTICE`](NOTICE).
 
 ## What lives here
 

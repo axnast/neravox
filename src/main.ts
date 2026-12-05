@@ -252,7 +252,7 @@ function shell(): HTMLElement {
         " · ",
         link(REPO_URL, "Source"),
       ),
-      el("p", { class: "muted", text: "MIT licensed. Design files never leave this tab." }),
+      el("p", { class: "muted", text: "PolyForm Noncommercial license. Design files never leave this tab." }),
     ),
   );
 }

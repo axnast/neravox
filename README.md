@@ -6,7 +6,7 @@ hands you an STL. SIMP, matrix-free, running on WebGPU in a single tab. No insta
 no server, nothing uploaded.
 
 [![CI](https://github.com/axnast/neravox/actions/workflows/ci.yml/badge.svg)](https://github.com/axnast/neravox/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 
 **Live:** <https://axnast.github.io/neravox/>
 
@@ -170,7 +170,16 @@ is not a benchmark.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+**PolyForm Noncommercial 1.0.0** — free for personal, hobby, research, educational
+and other noncommercial use. **Any commercial use requires a separate written
+license from the copyright holder.** See [LICENSE](LICENSE) for the full terms
+(including the required copyright notice) and
+<https://polyformproject.org/licenses/noncommercial/1.0.0>.
+
+MIT was the license for earlier commits; this license applies from the commit
+that introduced it onward. Copies already obtained under MIT keep the rights that
+license granted them — relicensing is not retroactive.
 
 The 2D reference port in `reference/` derives from the published 88-line educational
-code and is documented there separately. It is not part of the shipped application.
+code and is documented there separately. It is not part of the shipped application
+and is not covered by the project license.

@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "description": "Browser-native 3D topology optimization (SIMP) on WebGPU",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "node": ">=20"
   },
