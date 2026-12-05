@@ -66,7 +66,8 @@ The abandon criterion is pre-registered in the gate document.
 Delivered so far:
 
 - Geometric hierarchy (2:1 coarsening, trilinear prolongation `P`, symmetric
-  restriction `R = Pᵀ/8` with `P = 8 Rᵀ`; `R P = I`) with a matrix-free Galerkin
+  restriction `R = Pᵀ/8` with `P = 8 Rᵀ`; scaled adjoint `⟨Pc,f⟩=8⟨c,Rf⟩`;
+  `R·P` not generally `I`) with matrix-free Galerkin
   coarse operator `A_c = R·A_f·P`, not rediscretised coarse stiffness. Density is
   restricted before coarse operators are updated; rediscretised coarse operators
   supply only an approximate diagonal. **Chebyshev-4 damped smoother**

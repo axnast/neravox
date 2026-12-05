@@ -282,9 +282,9 @@ known approximation; it does not change the G4.2 conclusion.
 2. The Galerkin smoother diagonal needed the per-level scaling
    `diag = rediscretised_diag / 8^l` (the accumulated `R = Pᵀ/8` factors).
    Using the raw diagonal was 8–64× too large and destroyed convergence.
-3. Restriction was row-normalised (`R·1 = 1`), which is not the Galerkin pair
-   with trilinear prolongation. Replaced by `R = Pᵀ/8`; the constant cancels in
-   the V-cycle recursion.
+3. Restriction was row-normalised under the old scaling, which is not the
+   Galerkin pair with trilinear prolongation. Replaced by `R = Pᵀ/8`; scaled
+   adjoint `⟨Pc,f⟩=8⟨c,Rf⟩`, `A_c=RAP=PᵀAP/8`; constant cancels in V-cycle.
 
 ## Deliverables
 
@@ -294,6 +294,10 @@ known approximation; it does not change the G4.2 conclusion.
 - `tests/unit/multigrid/multigrid.test.ts` — transfers, Galerkin symmetry/SPD,
   Galerkin consistency, uniform ρ ≤ 0.2 (32³), MG-PCG vs dense solve
 - `scripts/mg-bench.mjs` (+ `npm run mg:bench`)
+
+`G4.1` timing is split: `setupMs`, `convergenceMs`, `pcgMs`, and `msPerVcycle`.
+`msPerVcycle` times 20 warmed-up `mg.vcycle(0,p.loads,x)` calls only (no hierarchy
+setup, no `op.apply`, no PCG); `timedVcycles=20`.
 
 ## Commands
 

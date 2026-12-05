@@ -55,6 +55,16 @@ interface Level {
   childCount?: Int32Array;
 }
 
+function assertMultigridGrid(fine: Mesh3D): void {
+  const pow2 = (n: number): boolean => n >= 2 && (n & (n - 1)) === 0;
+  if (!pow2(fine.nx) || !pow2(fine.ny) || !pow2(fine.nz)) {
+    throw new Error(
+      `MultigridHierarchy requires nx, ny, nz >= 2 and powers of two; got ` +
+        `${fine.nx}x${fine.ny}x${fine.nz}. Use a compatible grid or Jacobi-PCG.`,
+    );
+  }
+}
+
 function coarsen(g: Grid): Grid {
   return {
     nx: Math.ceil(g.nx / 2),
@@ -96,6 +106,7 @@ export class MultigridHierarchy implements Preconditioner {
     this.coarseIters = options.coarseIters ?? 0;
     this.coarseTol = options.coarseTol ?? 1e-8;
     this.nDof = fine.nDof;
+    assertMultigridGrid(fine);
     let mesh = fine;
     let scale = 1;
     for (;;) {

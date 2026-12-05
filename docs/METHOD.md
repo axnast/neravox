@@ -90,7 +90,7 @@ displacement would need a lift step; v1 supports zero displacement only.
 
 ## 5. Linear solver
 
-Preconditioned conjugate gradients, right-preconditioned form, starting from
+Preconditioned conjugate gradients, standard `M⁻¹`-on-residual form, starting from
 `u₀ = 0`:
 
 ```
@@ -110,7 +110,10 @@ for i = 0,1,2,…:
 The recursive residual is a running subtraction and drifts. Every 25 iterations the
 true residual `b − K u` is recomputed and substituted, and **the reported residual
 is always the true one**. A solver that reports a residual it did not measure is
-the most common way to pass a convergence gate while being wrong.
+the most common way to pass a convergence gate while being wrong. `converged`
+is recomputed from final `‖b−Kx‖/‖b‖ < tol`, not inherited from
+recursive-residual stopping. This is standard `M⁻¹`-on-residual PCG, not
+`K M⁻¹` right-preconditioned PCG; `z=M⁻¹r`.
 
 ### Preconditioners
 
@@ -118,12 +121,17 @@ the most common way to pass a convergence gate while being wrong.
 is recomputed once per design iteration by a single scatter pass and treated as
 constant inside a CG solve. This is the milestone-2 default.
 
-**Geometric multigrid.** Levels coarsen 2:1 in elements down to `2³`. Let
+**Geometric multigrid.** Levels coarsen 2:1 in elements down to `2³`. For the
+matrix-free `MultigridHierarchy`, `nx`, `ny`, `nz` must each be a power of two
+and at least `2`; incompatible odd/small grids are rejected explicitly rather
+than coarsened incorrectly. Use Jacobi-PCG otherwise. Let
 `P` be trilinear prolongation and `R` the transpose-scaled restriction
-`R = Pᵀ/8` (three dimensions; `P` has eight children per coarse node; `P = 8 Rᵀ`;
-`R P = I`, `R·1 = 1`, and the constant `1/8` scaling cancels in the V-cycle).
-Restriction and prolongation are symmetrically scaled. **Coarse operators are matrix-free Galerkin operators**
-`A_c = R A_f P`, applied as `P → A_f → R`; they are not rediscretised coarse
+`R = Pᵀ/8` (three dimensions; `P` has eight children per coarse node; `P = 8 Rᵀ`).
+`P` preserves constants on the fine grid (`P·1_c = 1_f`, `R·P·1_c = 1_c`), but
+**`R·P` is not generally `I`** for trilinear interpolation; `R·1_f` is not
+generally `1_c`. Scaled-adjoint identity: `⟨Pc,f⟩ = 8⟨c,Rf⟩`. Constant `1/8`
+scaling cancels in V-cycle. **Coarse operators are matrix-free Galerkin operators**
+`A_c = R A_f P` (equivalently `A_c = Pᵀ A_f P / 8`), applied as `P → A_f → R`; not rediscretised coarse
 hex meshes. The rediscretised coarse hex operator still exists only to provide
 an approximate diagonal for smoothing, with density restricted first; its `1/8^l`
 scaling is not the coarse operator. Coarsest level is solved directly with dense

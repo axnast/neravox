@@ -64,4 +64,20 @@ describe("Jacobi-PCG", () => {
     const measured = Math.sqrt(s) / Math.sqrt(dot(p.loads, p.loads));
     expect(Math.abs(measured - result.residual)).toBeLessThan(1e-14);
   });
+
+  it("sets converged from the final recomputed true residual", () => {
+    const p = cantilever3D(3, 3, 3);
+    const { op, diag } = small(p);
+    const tolerance = 1e-10;
+    const result = pcg(op, p.loads, diag, { tolerance, maxIterations: 1000 });
+    expect(result.converged).toBe(result.residual < tolerance);
+  });
+
+  it("is not converged when no iterations are allowed", () => {
+    const p = cantilever3D(3, 3, 3);
+    const { op, diag } = small(p);
+    const result = pcg(op, p.loads, diag, { tolerance: 1e-10, maxIterations: 0 });
+    expect(result.converged).toBe(false);
+    expect(result.residual).toBe(1);
+  });
 });

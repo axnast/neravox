@@ -35,15 +35,23 @@ publish the negative result. Do not keep tuning indefinitely.
   `tests/golden/cantilever-3d.json`, mapped to each test grid by nearest-neighbour
   repetition; `Emin` stays at 1e-6. No Heaviside projection is used in M4.
 - **Restriction** is symmetrically scaled trilinear full weighting `R = Pᵀ/8`,
-  `P = 8Rᵀ`, `R P = I`, so `R·1 = 1` and constant fields are represented exactly
-  on every level. The `1/8` scaling cancels in the V-cycle recursion. The old
-  row-normalised scaling is superseded by 2026-12-02; `R·1=1` still holds.
+  `P = 8Rᵀ`. `P·1_c = 1_f`, but **`R·P` is not generally `I`** for trilinear
+  interpolation; `R·1_f` is not generally `1_c`. Scaled-adjoint identity:
+  `⟨Pc,f⟩ = 8⟨c,Rf⟩`. `A_c = R·A_f·P = Pᵀ·A_f·P / 8`. The `1/8` scaling cancels
+  in the V-cycle recursion (`P·A_c⁻¹·R`). The old row-normalised scaling is
+  superseded by 2026-12-02.
 - **Smoother** default is **Chebyshev-4** (Chebyshev-Richardson damped smoother),
   `omegaScale=1.6`, `lambdaMin=lambdaMax/10`, per-level spectral estimate. With
   `chebyshev=0`, fallback is damped Jacobi `ω=omegaScale/lambdaMax`. **V(2,2)**
   means two pre- and two post-smoothing passes with identical scaling so the
   cycle is linear/symmetric and plain CG is valid; registered gate text saying
   only damped Jacobi `ω=2/3` is superseded by current `MultigridHierarchy`.
+- **G4.3** (`coarseIters=0`, contrast field, `1e-6`, `maxIterations=500`) emits
+  a 32³ baseline + large-grid pair in one `mg-bench` run on one commit and prints
+  `G4.3-pair` with `growth=largeIters/baselineIters`, `meetsLargeIterationBudget`
+  (≤20 at 128³) and `meetsGrowthBudget` (≤1.5× from 32³ to 128³). `--n 128`
+  runs `32³ + 128³`; `--quick` only 32³. **G4.2 uses `coarseIters=40`; G4.3
+  uses `coarseIters=0`.** `converged` is recomputed from final true residual.
 - **Coarsest level** is solved directly with the f64 dense `LDLᵀ` oracle from M2.
 
 ## Order of work
@@ -75,7 +83,7 @@ publish the negative result. Do not keep tuning indefinitely.
   construction. The rediscretised operator is still built per level and used
   only to supply an approximate diagonal for the smoother.
 - **2026-12-02 — restriction is `R = Pᵀ/8`, not row-normalised.** Row
-  normalisation (`R·1 = 1`) breaks the Galerkin symmetry `A_c = R·A_f·P`. The
+  normalisation breaks the Galerkin symmetry `A_c = R·A_f·P`. The
   constant `1/8` scaling cancels in the V-cycle recursion, so constants are
   still represented exactly. The "row-normalised full weighting" definition
   above is superseded by this note.

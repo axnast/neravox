@@ -14,6 +14,7 @@
  * floor (the gate definition's "iterations 5-20" predates the f64 floor).
  */
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { cantilever3D } from "../src/fem/problems/cantilever.ts";
 import { MultigridHierarchy } from "../src/solver/multigrid/hierarchy.ts";
 import { ElementScatterOperator } from "../src/fem/cpu/elementScatter.ts";
@@ -26,6 +27,20 @@ const N = Number(args[args.indexOf("--n") + 1] ?? 128);
 const GOLDEN = JSON.parse(
   readFileSync(new URL("../tests/golden/cantilever-3d.json", import.meta.url), "utf8"),
 );
+
+function git(args) {
+  try {
+    return execFileSync("git", args, {
+      cwd: new URL("..", import.meta.url),
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+const GIT_SHA = git(["rev-parse", "HEAD"]);
+const GIT_DIRTY = git(["status", "--porcelain", "--untracked-files=all"]).length > 0;
 
 function mapDensity(nx, ny, nz) {
   const rho = new Float64Array(nx * ny * nz);
@@ -72,16 +87,36 @@ function convergenceFactor(mg, p) {
 }
 
 function emit(record) {
-  console.log(JSON.stringify(record));
+  console.log(JSON.stringify({ gitSha: GIT_SHA || null, dirty: GIT_DIRTY, ...record }));
 }
 
 // G4.1: uniform density, V-cycle convergence factor.
 for (const n of QUICK ? [32] : [32, N]) {
   const p = cantilever3D(n, n, n);
-  const t0 = Date.now();
+  const setupT0 = Date.now();
   const mg = makeHierarchy(p, new Float64Array(p.mesh.nElem).fill(1));
+  const setupMs = Date.now() - setupT0;
+
+  const convergenceT0 = Date.now();
   const { rho, samples, res } = convergenceFactor(mg, p);
+  const convergenceMs = Date.now() - convergenceT0;
+
+  const pcgT0 = Date.now();
   const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 200 });
+  const pcgMs = Date.now() - pcgT0;
+
+  // Clean warmed-up V-cycle timing: no hierarchy setup, no `op.apply`, no PCG.
+  const timedX = new Float64Array(p.mesh.nDof);
+  const warmX = new Float64Array(p.mesh.nDof);
+  mg.vcycle(0, p.loads, warmX); // warm caches / pipelines; not timed
+  const vcycleT0 = Date.now();
+  const TIMED_VCYCLES = 20;
+  for (let k = 0; k < TIMED_VCYCLES; k++) {
+    timedX.fill(0);
+    mg.vcycle(0, p.loads, timedX);
+  }
+  const timedMs = Date.now() - vcycleT0;
+
   emit({
     gate: "G4.1",
     n,
@@ -91,7 +126,13 @@ for (const n of QUICK ? [32] : [32, N]) {
     residuals: res.map((r) => +r.toExponential(3)),
     pcgMgIters: solve.iterations,
     pcgMgRes: +solve.residual.toExponential(2),
-    msPerVcycle: +((Date.now() - t0) / 20).toFixed(0),
+    pcgMgConverged: solve.converged,
+    setupMs,
+    convergenceMs,
+    pcgMs,
+    msPerVcycle: +(timedMs / TIMED_VCYCLES).toFixed(2),
+    timedVcycles: TIMED_VCYCLES,
+    timingNote: "msPerVcycle times warmed-up mg.vcycle only; setup/PCG separate",
   });
 }
 
@@ -108,19 +149,72 @@ for (const n of QUICK ? [16] : [16, 32]) {
   emit({ gate: "G4.2", n, rho: +rho.toFixed(4), samples, coarseIters: 40 });
 }
 
-// G4.3: PCG-MG iterations to 1e-6 at the large grid (contrast field).
+// G4.3: PCG-MG iterations to 1e-6 at 32^3 + large grid (contrast field).
+// `coarseIters=0` here, unlike standalone G4.2 (`coarseIters=40`). Pair is in
+// one run on one commit with identical problem/settings; growth = large/base.
 {
-  const n = QUICK ? 32 : N;
-  const p = cantilever3D(n, n, n, 0.3);
-  const mg = makeHierarchy(p, mapDensity(n, n, n));
-  const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 500 });
-  emit({
-    gate: "G4.3",
-    n,
-    pcgMgIters: solve.iterations,
-    pcgMgRes: +solve.residual.toExponential(2),
-    converged: solve.converged,
-  });
+  const baselineN = 32;
+  const g43Ns = QUICK ? [baselineN] : Array.from(new Set([baselineN, N])).sort((a, b) => a - b);
+  const g43Records = [];
+
+  function measureG43(n) {
+    const p = cantilever3D(n, n, n, 0.3);
+    const mg = makeHierarchy(p, mapDensity(n, n, n)); // default coarseIters=0
+    const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 500 });
+    return {
+      n,
+      pcgMgIters: solve.iterations,
+      pcgMgRes: +solve.residual.toExponential(2),
+      pcgMgResidual: solve.residual,
+      converged: solve.converged,
+    };
+  }
+
+  for (const n of g43Ns) {
+    const record = measureG43(n);
+    g43Records.push(record);
+    emit({
+      gate: "G4.3",
+      ...record,
+      baselineN,
+      coarseIters: 0,
+      tolerance: 1e-6,
+      maxIterations: 500,
+      contrastField: true,
+      pairedRun: !QUICK,
+      pairRole: n === baselineN ? "baseline-32" : "large",
+    });
+  }
+
+  if (!QUICK && N !== baselineN) {
+    const base = g43Records.find((r) => r.n === baselineN);
+    const large = g43Records.find((r) => r.n === N);
+    if (base && large) {
+      const growth = base.pcgMgIters > 0 ? large.pcgMgIters / base.pcgMgIters : null;
+      emit({
+        gate: "G4.3-pair",
+        baselineN,
+        largeN: N,
+        baselineIters: base.pcgMgIters,
+        largeIters: large.pcgMgIters,
+        baselineConverged: base.converged,
+        largeConverged: large.converged,
+        baselineResidual: base.pcgMgResidual,
+        largeResidual: large.pcgMgResidual,
+        growth,
+        iterationLimitAtLargeN: 20,
+        growthLimitFrom32: 1.5,
+        meetsLargeIterationBudget: large.pcgMgIters <= 20,
+        meetsGrowthBudget: growth !== null && growth <= 1.5,
+        registeredPair: N === 128,
+        sameCommit: true,
+        sameSettings: true,
+        coarseIters: 0,
+        tolerance: 1e-6,
+        maxIterations: 500,
+      });
+    }
+  }
 }
 
 // G4.4: MG-PCG vs Jacobi-PCG accuracy at 64^3 (contrast field).

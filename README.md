@@ -96,8 +96,8 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 - **Runtime:** a WebGPU browser — Chrome or Edge 113+, or Safari 26+. Firefox is
   behind a flag. Without WebGPU the page runs a smaller problem on the CPU
   fallback, and says which path it used.
-- **Dev:** Node 20+. `npm run probe` and `npm run e2e` need Node 22+ (global
-  `WebSocket`) and a local Chrome or Edge.
+- **Dev:** Node 20.19+ (matches `package.json`; CI uses Node 22). `npm run probe`
+  and `npm run e2e` need Node 22+ (global `WebSocket`) and a local Chrome or Edge.
 
 ## Status
 

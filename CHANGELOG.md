@@ -20,7 +20,8 @@ First shipped version: a browser-native 3D topology-optimization app.
   validation set (milestone 2).
 - WebGPU element operator and device-side PCG, with CPU parity and a measured
   speedup (milestone 3).
-- Geometric multigrid preconditioner with a recorded high-contrast limitation
+- Geometric multigrid preconditioner with Chebyshev smoothing; G4.2 passed at
+  measured grids; 128³ scaling remains open (G4.3); no GPU hierarchy (G4.5).
   (milestone 4).
 - Heaviside projection with β-continuation, passive regions, multiple load
   cases, symmetry planes, the in-browser UI, marching-tetrahedra STL export and

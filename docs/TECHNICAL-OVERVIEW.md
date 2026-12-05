@@ -77,7 +77,7 @@ docs/           method, design log, roadmap, gates, benchmarks, results, physica
   per `(i&1, j&1, k&1)` element-parity class, no atomics, deterministic order.
 - **CPU reference is f64 TypeScript.** WebGPU fields are `f32`. CPU fallback is
   used when WebGPU is unavailable; `?nogpu` forces it.
-- **Linear solve:** right-preconditioned conjugate gradients from `u₀ = 0`.
+- **Linear solve:** standard preconditioned conjugate gradients from `u₀ = 0`.
   Jacobi preconditioner `M = diag(K)`, recomputed once per design iteration.
   Residual criterion `‖r‖ / ‖b‖ < tol`. **True residual** `b − K u` is
   recomputed every 25 iterations and reported; recursive residual drift is not
@@ -307,7 +307,7 @@ All registered gates measured. Feature set:
 - `G6.5` **not tested:** no printer/load hardware; optimized L-bracket +
   equal-mass protocol in `PHYSICAL.md`; STLs delivered. Not counted as a physical
   result.
-- `npm run check` currently: **23 test files, 89 tests**; `bench:check` valid;
+- `npm run check` currently: **23 test files, 92 tests**; `bench:check` valid;
   Prettier/lint/typecheck/build/audit clean.
 
 **M6 held-out results (CPU f64 reference, commit `23110f3`, 2026-12-05T12:25:49Z):**

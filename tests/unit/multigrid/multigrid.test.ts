@@ -153,6 +153,13 @@ describe("Galerkin coarse operator", () => {
 });
 
 describe("multigrid V-cycle (G4.1)", () => {
+  it("rejects incompatible grids instead of coarsening odd sizes silently", () => {
+    const p = cantilever3D(3, 3, 3);
+    expect(() => new MultigridHierarchy(p.mesh, p.fixed, p.Emin, p.penal, p.h)).toThrow(
+      /powers of two/,
+    );
+  });
+
   it("converges with rho <= 0.20 at 32^3 on uniform density", () => {
     const p = cantilever3D(32, 32, 32);
     const mg = uniform(p);
@@ -168,8 +175,8 @@ describe("multigrid V-cycle (G4.1)", () => {
     expect(rho).toBeLessThanOrEqual(0.2);
   }, 600_000);
 
-  it("MG-PCG matches a dense solve on 3x3x3", () => {
-    const p = cantilever3D(3, 3, 3);
+  it("MG-PCG matches a dense solve on 4x4x4", () => {
+    const p = cantilever3D(4, 4, 4);
     const mg = uniform(p);
     const op = mg.levels[0]!.op;
     const result = pcg(op, p.loads, mg, { tolerance: 1e-12, maxIterations: 100 });
