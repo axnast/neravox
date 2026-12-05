@@ -10,7 +10,7 @@ export type LogLevel = "info" | "warn" | "error";
 export type LogContext = Record<string, unknown>;
 
 export function logEvent(event: string, context: LogContext = {}, level: LogLevel = "info"): void {
-  const line = JSON.stringify({ level, event, at: new Date().toISOString(), ...context });
+  const line = JSON.stringify({ ...context, level, event, at: new Date().toISOString() });
   if (level === "error") console.error(`[neravox] ${line}`);
   else if (level === "warn") console.warn(`[neravox] ${line}`);
   else console.info(`[neravox] ${line}`);

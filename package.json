@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "audit": "npm audit --audit-level=high",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run bench:check && npm run build",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run bench:check && npm run build && npm run audit",
     "test": "vitest run",
     "test:golden": "vitest run tests/golden",
     "solve:2d": "node --experimental-strip-types --no-warnings src/labs/twoD/cli.ts",

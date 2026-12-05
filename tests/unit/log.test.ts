@@ -30,4 +30,18 @@ describe("structured logging", () => {
     expect(warn.mock.calls[0]![0]).toContain('"level":"warn"');
     expect(error.mock.calls[0]![0]).toContain('"level":"error"');
   });
+
+  it("does not let context override canonical metadata", () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    logEvent(
+      "run:done",
+      { level: "error", event: "spoofed", at: "1970-01-01T00:00:00.000Z", ok: true },
+      "info",
+    );
+    const payload = JSON.parse((info.mock.calls[0]![0] as string).slice("[neravox] ".length));
+    expect(payload.level).toBe("info");
+    expect(payload.event).toBe("run:done");
+    expect(payload.at).not.toBe("1970-01-01T00:00:00.000Z");
+    expect(payload.ok).toBe(true);
+  });
 });

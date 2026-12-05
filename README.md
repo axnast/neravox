@@ -78,7 +78,7 @@ npm run typecheck
 npm run lint       # ESLint (TypeScript + scripts)
 npm run format:check
 npm run audit      # npm audit --audit-level=high
-npm run check      # typecheck + lint + format + tests + bench:check + build
+npm run check      # typecheck + lint + format + tests + bench:check + build + audit
 npm run build
 npm run solve:2d -- --problem mbb --plot
 npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20

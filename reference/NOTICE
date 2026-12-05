@@ -10,7 +10,10 @@ are recorded in manifest.json. simp88.py is an independent implementation of the
 published method written for this project, and the golden JSON files contain
 numerical results rather than source code.
 
-This directory (`reference/`) is provided for verification and is NOT covered by the PolyForm Noncommercial License 1.0.0 that applies to the rest of Neravox. The authors of the original code reserve all rights and disclaim any warranty.
+This directory (`reference/`) is provided for verification and is NOT covered by
+the PolyForm Noncommercial License 1.0.0 that applies to the rest of Neravox.
+The authors of the original code reserve all rights and disclaim any warranty.
+
 Canonical listing used as the reference:
   https://raw.githubusercontent.com/yuloveyet/TopOpt/master/top88.txt
   SHA-256 aacfc6b9df229a5eac98b081ba1233c7a8a15f102b20a925d01732aba02564f0
