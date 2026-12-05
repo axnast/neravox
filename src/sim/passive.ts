@@ -16,7 +16,7 @@ export type PassiveMask = Int8Array;
 
 /** Physical values for the three mask states. */
 export const PASSIVE_SOLID = 1;
-export const PASSIVE_VOID = 0;
+export const PASSIVE_VOID = -1;
 
 export function makePassiveMask(n: number): PassiveMask {
   return new Int8Array(n);
@@ -28,7 +28,7 @@ export function passiveCounts(mask: PassiveMask): { solid: number; void: number;
   let empty = 0;
   for (let e = 0; e < mask.length; e++) {
     if (mask[e] === PASSIVE_SOLID) solid++;
-    else if (mask[e] === -1) empty++;
+    else if (mask[e] === PASSIVE_VOID) empty++;
   }
   return { solid, void: empty, free: mask.length - solid - empty };
 }
@@ -55,7 +55,7 @@ export function applyPassive(field: Float64Array, mask: PassiveMask): Float64Arr
   for (let e = 0; e < mask.length; e++) {
     const m = mask[e]!;
     if (m === PASSIVE_SOLID) field[e] = 1;
-    else if (m === -1) field[e] = 0;
+    else if (m === PASSIVE_VOID) field[e] = 0;
   }
   return field;
 }
@@ -66,7 +66,7 @@ export function applyPassiveDesign(x: Float64Array, mask: PassiveMask): Float64A
   for (let e = 0; e < mask.length; e++) {
     const m = mask[e]!;
     if (m === PASSIVE_SOLID) x[e] = 1;
-    else if (m === -1) x[e] = 0;
+    else if (m === PASSIVE_VOID) x[e] = 0;
   }
   return x;
 }

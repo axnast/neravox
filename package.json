@@ -20,6 +20,7 @@
     "verify:m2": "node --experimental-strip-types --no-warnings scripts/mesh-check.mjs",
     "mg:bench": "node --experimental-strip-types --no-warnings scripts/mg-bench.mjs",
     "m5:bench": "node --experimental-strip-types --no-warnings scripts/m5-bench.mjs",
+    "m6:heldout": "node --experimental-strip-types --no-warnings scripts/m6-heldout.mjs",
     "e2e": "node --experimental-strip-types --no-warnings scripts/e2e-app.mjs",
     "gpu:test": "node scripts/gpu-test.mjs",
     "golden": "python reference/simp88.py --all",

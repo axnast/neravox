@@ -43,7 +43,12 @@ field to 1e-4), **marching tetrahedra + binary STL** (G5.5), grid size per the
 held-out definition below. No symmetry / passive / multi-load on held-out unless
 the definition says so.
 
-## Held-out set — PROPOSED, NOT RUN (needs user sign-off before G6.1)
+## Held-out set — CONFIRMED 2026-12-05, NOT YET RUN
+
+> Confirmed by the user on 2026-12-05 with "no skipping" (all gates to be
+> addressed). The two internal contradictions below were corrected before any
+> run (see Amendments). No held-out solver execution has happened at the time
+> this line was written.
 
 > Full grid is rectangular hex8; geometry carving uses M5 **passive** regions.
 > Loads total **1** in the stated direction, distributed on the stated face;
@@ -59,7 +64,7 @@ the definition says so.
 - **Grid** `nx=32, ny=32, nz=16`, `h=1`.
 - **Geometry**: rectangular grid `[0,nx]×[0,ny]×[0,nz]`; **passive-void** `nx/2 ≤ i ≤ nx`, `ny/2 ≤ j ≤ ny`, all `k` (removes a top-right quadrant in plan); material region is the L.
 - **Supports**: fixed `i=0` end (left arm), all `j`, all `k`, all 3 DOFs.
-- **Load**: `-z`, total `1`, distributed over the free end of the short arm `i=nx`, `ny/2 ≤ j ≤ ny`, top `k=nz`.
+- **Load**: `-z`, total `1`, distributed over the free end of the short arm `i=nx`, `0 ≤ j < ny/2`, top `k=nz` (corrected 2026-12-05; the original `ny/2 ≤ j ≤ ny` lies entirely in the passive void and would load nothing).
 - **`volfrac=0.3`** measured against the **material** (L-shaped) region.
 - **Intent**: classic L-bracket, clamped long arm, load on short arm.
 
@@ -71,7 +76,7 @@ the definition says so.
 
 ### H4. Mounting plate (3D)
 - **Grid** `nx=32, ny=32, nz=8`, `h=1`.
-- **Supports**: four corner holes; clamp a small `3×3` node patch at each plan corner on `k=0`, all `k`, all 3 DOFs. (No hole geometry carved; corner supports approximate the bolts.)
+- **Supports**: four corner holes; clamp a small `3×3` node patch at each plan corner on the bottom face `k=0`, all 3 DOFs (corrected 2026-12-05; "all `k`" contradicted the `k=0` patch). (No hole geometry carved; corner supports approximate the bolts.)
 - **Load**: `-z`, total `1`, distributed over a central patch `nx/2-1 ≤ i ≤ nx/2+1`, `ny/2-1 ≤ j ≤ ny/2+1`, `k=nz`.
 - **Intent**: thin plate on four corner bolts, central downward load.
 - **`volfrac=0.3`.**
@@ -83,6 +88,15 @@ the definition says so.
 - **M6 cannot pass on self-claims; "push" is not validation.**
 
 ## Amendments
+- **2026-12-05 — H2 load face and H4 support extent corrected (before any run).**
+  Both were contradictions in the proposed text, found while implementing, and
+  fixed **before any held-out solver execution** (so still pre-registration, not
+  tuning). (a) H2's original load face `ny/2 ≤ j ≤ ny` is entirely inside the
+  passive void (the void removes `i ≥ nx/2` **and** `j ≥ ny/2`), so it carried no
+  material; the load face is now the short arm's free end `0 ≤ j < ny/2`. (b) H4
+  said "clamp the `3×3` patch on `k=0`, all `k`", which is contradictory; the
+  supports are the `3×3` patch on the bottom face `k=0`. Thresholds and all other
+  parameters unchanged.
 - **2026-12-04 — registration.** Created. Held-out definitions **PROPOSED**;
   `milestone-1.md` does not actually contain them (contradicting `milestone-5.md`'s
   "registered in milestone-1.md"); no held-out run yet. G6.1 mirrors `milestone-5.md`'s
