@@ -131,6 +131,8 @@ function summarize(id, slug, problem, result, passive) {
     targetVolumeFraction: problem.volfrac,
     volumeError: Math.abs(volume - problem.volfrac),
     grayness: +grayness(result.density).toFixed(6),
+    adapter: { description: "CPU f64 reference (Node)" },
+    fallbackAdapter: false,
     passive: passiveReport,
     mesh: {
       triangles: stats.triangleCount,
