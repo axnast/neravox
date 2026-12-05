@@ -28,6 +28,7 @@
     "m5:bench": "node --experimental-strip-types --no-warnings scripts/m5-bench.mjs",
     "m6:heldout": "node --experimental-strip-types --no-warnings scripts/m6-heldout.mjs",
     "e2e": "node --experimental-strip-types --no-warnings scripts/e2e-app.mjs",
+    "e2e:bench": "npm run build && node --experimental-strip-types --no-warnings scripts/e2e-bench.mjs && npm run bench",
     "gpu:test": "node scripts/gpu-test.mjs",
     "golden": "python reference/simp88.py --all",
     "probe": "node scripts/probe-device.mjs",

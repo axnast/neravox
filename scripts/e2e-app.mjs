@@ -206,7 +206,7 @@ async function main() {
     { stdio: "ignore" },
   );
 
-  const report = { gate: "G5.6", ok: false, notes: [] };
+  const report = { gate: "G5.6", ok: false, notes: [], browser, benchmarkable: false };
   let exitCode = 0;
   try {
     await waitForJson(`http://127.0.0.1:${debugPort}/json/version`, 20_000);
@@ -251,11 +251,12 @@ async function main() {
     const probeError = await evaluate(cdp, "globalThis.__neravox?.error ?? null");
     if (probeError) throw new Error(`headless WebGPU unavailable: ${probeError}`);
 
-    const adapter = await evaluate(
-      cdp,
-      "JSON.stringify(globalThis.__neravox.report.adapter ?? null)",
-    );
-    report.adapter = adapter ? JSON.parse(adapter) : null;
+    const deviceReport = await evaluate(cdp, "JSON.stringify(globalThis.__neravox.report ?? null)");
+    report.deviceReport = deviceReport ? JSON.parse(deviceReport) : null;
+    report.adapter = report.deviceReport?.adapter ?? null;
+    report.userAgent =
+      report.deviceReport?.userAgent ?? (await evaluate(cdp, "navigator.userAgent"));
+    report.isFallbackAdapter = report.deviceReport?.isFallbackAdapter ?? false;
 
     // Give the first frame time to paint before we call anything post-load.
     await new Promise((r) => setTimeout(r, 500));
@@ -361,6 +362,7 @@ async function main() {
       report.zeroPostLoadRequests &&
       report.cpuFallback.shown &&
       report.cpuFallback.path === "cpu";
+    report.benchmarkable = report.ok;
     if (!report.ok) exitCode = 1;
   } catch (error) {
     report.error = error instanceof Error ? error.message : String(error);
