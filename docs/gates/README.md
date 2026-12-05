@@ -37,4 +37,6 @@ set; the held-out evaluation is a single no-tuning pass (G6.1), and held-out
 problems are concretely defined + signed off before running. Note (2026-12-04):
 the held-out names are referenced in milestone-5.md and milestone-1.md, but
 milestone-1 does not actually contain their definitions; milestone-6.md
-proposes concrete parameters pending user sign-off.
+proposed concrete parameters pending user sign-off. **Update (2026-12-05):** the
+user confirmed them, the definitions ran once, and G6.1–G6.4 pass; G6.5 is not
+tested (no printer). Results are in `milestone-6.md` and `docs/RESULTS.md`.
