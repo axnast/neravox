@@ -44,10 +44,10 @@ const SHIPPED = {
 };
 
 const CASES = [
-  { id: "H1", slug: "bridge", quick: [16, 8, 4], build: (n) => bridge3D(...n) },
-  { id: "H2", slug: "l-bracket", quick: [16, 16, 8], build: (n) => lBracket3D(...n), passive: true },
-  { id: "H3", slug: "torsion-block", quick: [16, 8, 8], build: (n) => torsionBlock3D(...n) },
-  { id: "H4", slug: "mounting-plate", quick: [16, 16, 4], build: (n) => mountingPlate3D(...n) },
+  { id: "H1", slug: "bridge", quick: [16, 8, 4], build: (n) => (n ? bridge3D(...n) : bridge3D()) },
+  { id: "H2", slug: "l-bracket", quick: [16, 16, 8], build: (n) => (n ? lBracket3D(...n) : lBracket3D()), passive: true },
+  { id: "H3", slug: "torsion-block", quick: [16, 8, 8], build: (n) => (n ? torsionBlock3D(...n) : torsionBlock3D()) },
+  { id: "H4", slug: "mounting-plate", quick: [16, 16, 4], build: (n) => (n ? mountingPlate3D(...n) : mountingPlate3D()) },
 ];
 
 function gitSha() {
