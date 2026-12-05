@@ -376,7 +376,8 @@ Headless Chromium (`--headless=new`, `--enable-unsafe-webgpu`), adapter
 | Quantity | Value |
 |---|---|
 | design iterations | 72 |
-| wall time, in the tab | 138.9 s |
+| wall time, in the tab | 138.9 s (M5 run; not the M6 `npm run e2e` `wallMs`, nor `npm run e2e:bench` `ms`; see timing note below) |
+| wall time, `npm run e2e` `wallMs` | separate M6 run: 96.7 s |
 | compliance (f32 GPU) | 6.6443 |
 | compliance (f64 CPU, G5.1) | 6.6606 — 0.24% apart |
 | volume | 0.300001 |
@@ -390,6 +391,22 @@ Headless Chromium (`--headless=new`, `--enable-unsafe-webgpu`), adapter
 
 The STL was re-read in Node with the same parser and topology checks the app
 uses, not trusted from the page's own report.
+
+### Timing boundaries (not inconsistent data)
+
+The three wall-clock figures above and below are **separate runs with different
+commands and different measured boundaries**, not three measurements of one run:
+
+- **138.9 s** = M5 G5.6 wall time in the tab.
+- **96.7 s** = M6 `npm run e2e` `report.run.wallMs`; original G6.3 record.
+- **131.5 s / `ms=131540`** = later `npm run e2e:bench` total `wallMs` around
+  `__neravox.run()`; `optimizerMs` inside app `131,329.1 ms`. It also emits a
+  richer provenance record. `ms` does not include every process startup; it is
+  not directly comparable across machines or commands. `solveMs` (pure linear
+  solver) is `null`, not `0`, in browser records.
+
+Current provenance-rich record:
+`bench/results/e2e-app-2026-12-05T14-32-42-061Z-7f11403.json`.
 
 **Known limitation, not a pass.** The worst relative CG residual over the run was
 **0.228**: f32 Jacobi CG breaks down on some of the sharp-β design states, well
@@ -427,8 +444,8 @@ are recorded as dated amendments, not silent edits.
 | Gate | Result | Evidence |
 |---|---|---|
 | G6.1 | **pass** | one no-tuning pass of `npm run m6:heldout`; four records in `bench/results/heldout-*.json`, all watertight, volume error ≤ 7.8e-7, PCG converged every design step |
-| G6.2 | **pass** | `npm run bench` regenerated `docs/BENCHMARKS.md`; `npm run bench:check` = 5 records valid, 0 problems |
-| G6.3 | **pass** | `npm run build` clean; GitHub Pages workflow deploys `dist/`; `npm run e2e` on headless Chromium/WebGPU: 72 iterations in 96.7 s, STL watertight, 0 post-load requests, CPU fallback shown under `?nogpu` |
+| G6.2 | **pass** | `npm run bench` regenerated `docs/BENCHMARKS.md`; `npm run bench:check` = 5 records valid at M6 close; current repo = 6 after `npm run e2e:bench`; 0 problems |
+| G6.3 | **pass** | `npm run build` clean; GitHub Pages workflow deploys `dist/`; `npm run e2e` on headless Chromium/WebGPU: 72 iterations in 96.7 s, STL watertight, 0 post-load requests, CPU fallback shown under `?nogpu`; separate provenance-rich `npm run e2e:bench` record `ms=131,540` |
 | G6.4 | **pass** | README, ROADMAP, RESULTS, gate docs updated to measured numbers |
 | G6.5 | **not tested** | no printer in this environment; `bench/stl/*.stl` + [`PHYSICAL.md`](PHYSICAL.md) protocol delivered |
 
@@ -459,10 +476,12 @@ date: 2026-12-05T12:25:49Z}`. Command: `npm run m6:heldout`.
 
 ## G6.2 — benchmark report
 
-`bench/results/` now holds four `solve` records plus the original device probe.
-`npm run bench` writes them into `docs/BENCHMARKS.md`; `npm run bench:check`
-reports **5 records valid, 0 problems**. Each solve row carries the device
-(`CPU f64 reference`) and commit `23110f3`.
+`bench/results/` now holds four `solve` records plus the original device probe at
+M6 close. `npm run bench` writes them into `docs/BENCHMARKS.md`;
+`npm run bench:check` passed **5 records valid, 0 problems** at M6 close. The
+four solve rows carry device and commit (`CPU f64 reference`, `23110f3`).
+**Current repo also has `npm run e2e:bench` actual-browser provenance record;
+current `npm run bench:check` = 6 records valid, 0 problems.**
 
 ## G6.3 — deployment and app
 
@@ -471,7 +490,8 @@ reports **5 records valid, 0 problems**. Each solve row carries the device
 - `npm run e2e`: headless Chromium on `amd · rdna-2`; 32×16×16, 72 iterations,
   96.7 s; 26,780-triangle STL, 0 boundary/non-manifold edges, −2.58% volume;
   **0 requests after load**; `?nogpu` shows and runs the CPU fallback. Worst CG
-  true residual 0.2276 is the known f32 ceiling (G5.6), unchanged.
+  true residual 0.2276 is the known f32 ceiling (G5.6), unchanged. Separate
+  later `npm run e2e:bench` `ms=131,540`; see timing note.
 
 ## Bugs found and fixed during M6
 

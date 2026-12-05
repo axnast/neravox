@@ -34,12 +34,17 @@ publish the negative result. Do not keep tuning indefinitely.
 - **Realistic SIMP field** is frozen from the 16×8×8 trajectory in
   `tests/golden/cantilever-3d.json`, mapped to each test grid by nearest-neighbour
   repetition; `Emin` stays at 1e-6. No Heaviside projection is used in M4.
-- **V(2,2)** means two damped-Jacobi presmooth passes (ω = 2/3), coarse correction,
-  two postsmooth passes. The same ω pre and post keeps the cycle linear and
-  symmetric, so plain CG remains a valid outer iteration.
-- **Restriction** is row-normalised full weighting (`R·1 = 1`), so constant fields
-  are represented exactly on every level.
-- **Coarsest level** is solved directly with the f64 dense LDLᵀ oracle from M2.
+- **Restriction** is symmetrically scaled trilinear full weighting `R = Pᵀ/8`,
+  `P = 8Rᵀ`, `R P = I`, so `R·1 = 1` and constant fields are represented exactly
+  on every level. The `1/8` scaling cancels in the V-cycle recursion. The old
+  row-normalised scaling is superseded by 2026-12-02; `R·1=1` still holds.
+- **Smoother** default is **Chebyshev-4** (Chebyshev-Richardson damped smoother),
+  `omegaScale=1.6`, `lambdaMin=lambdaMax/10`, per-level spectral estimate. With
+  `chebyshev=0`, fallback is damped Jacobi `ω=omegaScale/lambdaMax`. **V(2,2)**
+  means two pre- and two post-smoothing passes with identical scaling so the
+  cycle is linear/symmetric and plain CG is valid; registered gate text saying
+  only damped Jacobi `ω=2/3` is superseded by current `MultigridHierarchy`.
+- **Coarsest level** is solved directly with the f64 dense `LDLᵀ` oracle from M2.
 
 ## Order of work
 

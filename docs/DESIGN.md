@@ -67,10 +67,12 @@ never has to be split.
 
 ## Open questions
 
-- **Multigrid transfer for high contrast.** Rediscretisation from the mean of the
-  children's densities is the standard, and it deletes one-element-thick members on
-  coarse levels. Whether filtered restriction is enough, or whether the hierarchy
-  needs rebuilding as β rises, is decided by G4.2.
+- **Multigrid transfer for high contrast.** Current coarse operator is matrix-free
+  Galerkin `A_c = R A_f P`, `R = Pᵀ/8`, `P=8Rᵀ`, not rediscretised coarse
+  stiffness. G4.2 passed 2026-12-04 after corrected density restriction order;
+  Chebyshev-4 + optional `coarseIters=40` are shipped. Smoothed prolongation was
+  measured and rejected for full V-cycles. Remaining open items are 128³ scaling
+  (G4.3) and GPU hierarchy (G4.5).
 - **Headless WebGPU in CI.** One day at milestone 3 to try Chrome + SwiftShader under
   Playwright. If it works, the parity tests gate every PR; if not, they run locally
   and the device report goes into the record.

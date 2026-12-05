@@ -26,6 +26,20 @@ One row per end-to-end optimization run, including the M6 held-out pass.
 | 2026-12-05 14:32 | cantilever-app | 32x16x16 | 8,192 | — | — | 131.5 s | amd | `7f11403` |
 <!-- bench:end -->
 
+### Timing boundaries are not inconsistent data
+
+Several browser numbers in `docs/RESULTS.md` are **separate runs**:
+
+- `138.9 s` — earlier M5 G5.6 wall time in tab.
+- `96.7 s` — M6 `npm run e2e` `report.run.wallMs`.
+- **`131.5 s` / `ms=131,540`** — `npm run e2e:bench`, total `wallMs` around
+  `__neravox.run()`; `optimizerMs=131,329.1 ms`; `solveMs=null`.
+- Held-out CPU `ms` is CPU reference total, not browser WebGPU.
+
+Different commands, machines, boundaries and dates explain the difference; it is
+not contradictory data. Use same command + commit + adapter + machine + boundary
+for comparisons.
+
 ## What gets recorded
 
 A result file is a JSON object with `tool: "neravox"`, `schema: 1`, a `kind`, and an ISO

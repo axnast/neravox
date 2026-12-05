@@ -277,7 +277,7 @@ export class MultigridHierarchy implements Preconditioner {
   }
 }
 
-/** Power estimate of ρ(D⁻¹K), so the damped-Jacobi weight stays stable. */
+/** Power estimate of ρ(D⁻¹K), so the smoother stays stable. */
 function spectralRadius(op: Operator, diag: Float64Array): number {
   const n = op.nDof;
   const v = new Float64Array(n);

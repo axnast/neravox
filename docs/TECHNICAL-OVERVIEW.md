@@ -212,6 +212,20 @@ npm run e2e:bench
 `CG its` and `Solve` cells are blank because those fields are not captured;
 `Total` uses `ms`.
 
+### Timing boundaries are not inconsistent data
+
+Several browser numbers in `docs/RESULTS.md` are **separate runs**:
+
+- `138.9 s` — earlier M5 G5.6 wall time in tab.
+- `96.7 s` — M6 `npm run e2e` `report.run.wallMs`.
+- **`131.5 s` / `ms=131,540`** — this `npm run e2e:bench` run, total `wallMs`
+  around `__neravox.run()`; `optimizerMs=131,329.1 ms`; `solveMs=null`.
+- Held-out CPU `ms` is CPU reference total, not browser WebGPU.
+
+Different commands, machines, boundaries and dates explain the difference; it is
+not contradictory data. Use same command + commit + adapter + machine + boundary
+for comparisons.
+
 ---
 
 ## 4. Validation results

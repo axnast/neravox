@@ -1,4 +1,4 @@
-/** Trilinear prolongation and row-normalised full-weighting restriction. */
+/** Trilinear prolongation P and symmetric full-weighting restriction R = Pᵀ/8. */
 
 import { nodeIndex, type Grid } from "../../core/grid.ts";
 
@@ -27,7 +27,6 @@ export function buildTransfer(fine: Grid, coarse: Grid): Transfer {
   const fineNodes = (fine.nx + 1) * (fine.ny + 1) * (fine.nz + 1);
   const coarseNodes = (coarse.nx + 1) * (coarse.ny + 1) * (coarse.nz + 1);
   const map: Pair[][] = Array.from({ length: fineNodes }, () => []);
-  const rowSum = new Float64Array(coarseNodes);
 
   for (let k = 0; k <= fine.nz; k++) {
     const z = axis(k, fine.nz);
@@ -42,7 +41,6 @@ export function buildTransfer(fine: Grid, coarse: Grid): Transfer {
               const cn = nodeIndex(coarse, ci, cj, ck);
               const weight = wi * wj * wk;
               map[fn]!.push({ node: cn, weight });
-              rowSum[cn] = rowSum[cn]! + weight;
             }
           }
         }

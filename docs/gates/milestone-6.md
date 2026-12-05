@@ -12,7 +12,7 @@ only MBB + cantilever; no bridge/L-bracket/torsion/mounting-plate exists in code
 or on disk. The names are registered; the definitions are not. Because nothing
 held-out has been run yet, defining concrete parameters now — and committing them
 before any run — is legitimate registration, **not** retroactive tuning. The four
-definitions in `## Held-out set` are **PROPOSED and need user sign-off**; no
+definitions in `## Held-out set` were **PROPOSED and needed user sign-off**; no
 held-out run is made until they are confirmed. This is called out rather than
 silently invented. A dated correction to `milestone-5.md`'s reference is in
 `docs/gates/README.md`.
@@ -50,7 +50,9 @@ date: 2026-12-05T12:25:49Z}` and the pipeline is the frozen app default
   the registered shipped budget, not a convergence claim; the linear solves did
   converge. Recorded rather than hidden.
 - **G6.2: pass.** `npm run bench` rewrote `docs/BENCHMARKS.md` from the records;
-  `npm run bench:check` reports 5 records valid, 0 problems. The four solve rows
+  `npm run bench:check` passed at M6 close with 5 records valid, 0 problems.
+  **Current repo adds an actual-browser `e2e-app` solve record; `npm run
+  bench:check` now reports 6 records valid, 0 problems.** Held-out solve rows
   carry device and commit.
 - **G6.3: pass.** `npm run build` succeeds; the GitHub Pages workflow deploys
   `dist/`; the headless app check (`npm run e2e`) is recorded in
@@ -89,12 +91,15 @@ field to 1e-4), **marching tetrahedra + binary STL** (G5.5), grid size per the
 held-out definition below. No symmetry / passive / multi-load on held-out unless
 the definition says so.
 
-## Held-out set — CONFIRMED 2026-12-05, NOT YET RUN
+## Held-out set — CONFIRMED 2026-12-05, RUN ONCE
 
 > Confirmed by the user on 2026-12-05 with "no skipping" (all gates to be
 > addressed). The two internal contradictions below were corrected before any
-> run (see Amendments). No held-out solver execution has happened at the time
-> this line was written.
+> run (see Amendments). **Registration preceded execution; one no-tuning pass
+> has now been run** (see `## Results`), not retroactive tuning.
+>
+> *Historical 2026-12-04 wording retained above: at registration nothing
+> held-out had been run and no results existed.*
 
 > Full grid is rectangular hex8; geometry carving uses M5 **passive** regions.
 > Loads total **1** in the stated direction, distributed on the stated face;
@@ -129,7 +134,7 @@ the definition says so.
 
 ## Notes
 - No `multi-load`, `symmetry`, or `passive` applied to held-out unless in the definition above; **H2 uses passive-void** to form the L.
-- **`src/fem/problems/*.ts`**: to be added (`bridge`, `lBracket`, `torsionBlock`, `mountingPlate`) faithfully from the definitions above; **no code runs held-out before this doc is committed.**
+- **`src/fem/problems/*.ts`**: `bridge`, `lBracket`, `torsionBlock`, `mountingPlate` are implemented faithfully; registration was committed before any held-out run. Re-running/tuning to pick a better result is invalid.
 - Provenance for every number; recorded dated; failures published.
 - **M6 cannot pass on self-claims; "push" is not validation.**
 

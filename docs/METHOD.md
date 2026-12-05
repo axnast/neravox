@@ -118,17 +118,32 @@ the most common way to pass a convergence gate while being wrong.
 is recomputed once per design iteration by a single scatter pass and treated as
 constant inside a CG solve. This is the milestone-2 default.
 
-**Geometric multigrid.** Levels coarsen 2:1 in elements down to `2³`. Nodal
-transfers: full-weighting restriction, trilinear prolongation with `P = 8 Rᵀ`
-(three dimensions, 8 children per coarse node). Coarse elements are rediscretised
-from the mean of their 8 children's densities, using `k_e(2h) = 2 k_e(h)`. Smoother:
-damped Jacobi, `ω = 2/3`, V(2,2), with identical pre- and post-smoothing so the
-cycle is a symmetric linear operator and plain CG remains valid — no flexible-CG
-machinery unless a nonlinear smoother is introduced.
+**Geometric multigrid.** Levels coarsen 2:1 in elements down to `2³`. Let
+`P` be trilinear prolongation and `R` the transpose-scaled restriction
+`R = Pᵀ/8` (three dimensions; `P` has eight children per coarse node; `P = 8 Rᵀ`;
+`R P = I`, `R·1 = 1`, and the constant `1/8` scaling cancels in the V-cycle).
+Restriction and prolongation are symmetrically scaled. **Coarse operators are matrix-free Galerkin operators**
+`A_c = R A_f P`, applied as `P → A_f → R`; they are not rediscretised coarse
+hex meshes. The rediscretised coarse hex operator still exists only to provide
+an approximate diagonal for smoothing, with density restricted first; its `1/8^l`
+scaling is not the coarse operator. Coarsest level is solved directly with dense
+`f64 LDLᵀ`. Density on coarse levels is restricted from children, then the
+Galerkin operator/diagonal is updated.
 
-`M⁻¹` is one V-cycle. Iteration counts are expected to be mesh-independent
-(`O(1)`), against `O(n^{1/3})` for Jacobi: roughly 300 iterations at 32³ and 1000 at
-128³, which is the entire argument for milestone 4.
+**Smoother.** V(2,2): two pre- and two post-smoothing passes. Shipped default is
+**Chebyshev-4** (`chebyshev=4`, Chebyshev-Richardson damped smoother) with
+per-level `ω`/weights chosen from a power estimate `ρ(D⁻¹K)`; `omegaScale=1.6`.
+`lambdaMin = lambdaMax/10`. With `chebyshev=0`, fallback is damped Jacobi with
+`ω = omegaScale / lambdaMax` (not fixed `ω=2/3`). `SMOOTHER_W=2/3` exists for
+compatibility but the shipped smoother uses the measured `lambdaMax`. Fixed
+Chebyshev weights are linear, so the cycle remains a symmetric preconditioner;
+no flexible-CG is required. Default cycle is V; optional W exists.
+
+`M⁻¹` is one V-cycle. Measured M4 results: `ρ=0.151` at `32³` uniform; `ρ=0.4544`
+at `16³` and `ρ=0.2439` at `32³` for high contrast with corrected density
+restriction and `coarseIters=40`; PCG-MG `5/15` iterations at `32³`, `15` vs
+`971` Jacobi at `64³`. See `docs/RESULTS.md`. The app itself still uses GPU
+Jacobi-PCG; multigrid is a separate CPU preconditioner.
 
 ## 6. Optimization
 

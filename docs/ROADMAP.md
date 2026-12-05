@@ -10,7 +10,7 @@ code exists.
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.2 (high-contrast limitation, documented) and G4.5 (no GPU hierarchy); G4.3 measured at 32³, 128³ over budget |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.3 (128³ over budget) and G4.5 (no GPU hierarchy); G4.1/G4.2/G4.4 pass; G4.2 high-contrast case fixed and measured; G4.3 measured at 32³ |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; artifacts delivered) |
 
@@ -65,10 +65,15 @@ The abandon criterion is pre-registered in the gate document.
 
 Delivered so far:
 
-- Geometric hierarchy (2:1 coarsening, trilinear prolongation, full-weighting
-  restriction) with a matrix-free Galerkin coarse operator `A_c = R·A_f·P` and a
-  Chebyshev-4 damped smoother (ω chosen per level from a power estimate of
-  ρ(D⁻¹K)). The generalised `Preconditioner` interface in `src/solver/cg.ts`
+- Geometric hierarchy (2:1 coarsening, trilinear prolongation `P`, symmetric
+  restriction `R = Pᵀ/8` with `P = 8 Rᵀ`; `R P = I`) with a matrix-free Galerkin
+  coarse operator `A_c = R·A_f·P`, not rediscretised coarse stiffness. Density is
+  restricted before coarse operators are updated; rediscretised coarse operators
+  supply only an approximate diagonal. **Chebyshev-4 damped smoother**
+  (`chebyshev=4`, `omegaScale=1.6`, `lambdaMin=lambdaMax/10`, V(2,2); fallback
+  damped Jacobi `chebyshev=0`; ω chosen per level from a power estimate of
+  ρ(D⁻¹K)); coarsest dense `f64 LDLᵀ`. Optional `coarseIters=40` near-exact
+  level-1 solve. The generalised `Preconditioner` interface in `src/solver/cg.ts`
   accepts either a Jacobi diagonal or a hierarchy.
 - G4.1 pass: uniform-density V-cycle convergence factor **ρ = 0.151** at 32³
   (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ threshold pending (runtime
@@ -78,8 +83,10 @@ Delivered so far:
   the fix, a near-exact iterative solve of the level-1 Galerkin system
   (`coarseIters = 40`, PCG preconditioned by the rest of the hierarchy) gives
   **ρ = 0.4544** at 16³ (gate ≤ 0.50). A direct two-grid solve gives 0.4556
-  with the shipped smoother, so the smoother was never the limit. 32³
-  confirmation is over the runtime budget.
+  with the shipped Chebyshev-4 smoother, so the smoother is sufficient.
+  **32³ confirmation measured:** **ρ = 0.2439** (11 samples, `coarseIters=40`;
+  official `mg-bench` 20-cycle + standalone 16-cycle variants recorded in
+  `docs/gates/milestone-4.md`; registered ρ=0.4544@16³ unchanged).
 - G4.2's smoothed (operator-dependent) prolongation was measured and rejected
   earlier — it fixes the two-grid factor (0.52 → 0.44 at k=1) but not the old
   multilevel cycle (0.857 → 0.846) and costs 4.7× per cycle. The negative result
