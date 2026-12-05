@@ -211,7 +211,7 @@ export class MultigridHierarchy implements Preconditioner {
     for (let s = 0; s < steps; s++) {
       level.op.apply(x, level.tmp);
       for (let i = 0; i < x.length; i++) {
-        x[i] = x[i]! + level.omega * (b[i]! - level.tmp[i]!) / level.diag[i]!;
+        x[i] = x[i]! + (level.omega * (b[i]! - level.tmp[i]!)) / level.diag[i]!;
       }
     }
   }

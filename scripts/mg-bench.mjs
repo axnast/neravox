@@ -23,7 +23,9 @@ import { pcg } from "../src/solver/cg.ts";
 const args = process.argv.slice(2);
 const QUICK = args.includes("--quick");
 const N = Number(args[args.indexOf("--n") + 1] ?? 128);
-const GOLDEN = JSON.parse(readFileSync(new URL("../tests/golden/cantilever-3d.json", import.meta.url), "utf8"));
+const GOLDEN = JSON.parse(
+  readFileSync(new URL("../tests/golden/cantilever-3d.json", import.meta.url), "utf8"),
+);
 
 function mapDensity(nx, ny, nz) {
   const rho = new Float64Array(nx * ny * nz);
@@ -81,9 +83,14 @@ for (const n of QUICK ? [32] : [32, N]) {
   const { rho, samples, res } = convergenceFactor(mg, p);
   const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 200 });
   emit({
-    gate: "G4.1", n, levels: mg.levels.length, rho: +rho.toFixed(4), samples,
+    gate: "G4.1",
+    n,
+    levels: mg.levels.length,
+    rho: +rho.toFixed(4),
+    samples,
     residuals: res.map((r) => +r.toExponential(3)),
-    pcgMgIters: solve.iterations, pcgMgRes: +solve.residual.toExponential(2),
+    pcgMgIters: solve.iterations,
+    pcgMgRes: +solve.residual.toExponential(2),
     msPerVcycle: +((Date.now() - t0) / 20).toFixed(0),
   });
 }
@@ -107,7 +114,13 @@ for (const n of QUICK ? [16] : [16, 32]) {
   const p = cantilever3D(n, n, n, 0.3);
   const mg = makeHierarchy(p, mapDensity(n, n, n));
   const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 500 });
-  emit({ gate: "G4.3", n, pcgMgIters: solve.iterations, pcgMgRes: +solve.residual.toExponential(2), converged: solve.converged });
+  emit({
+    gate: "G4.3",
+    n,
+    pcgMgIters: solve.iterations,
+    pcgMgRes: +solve.residual.toExponential(2),
+    converged: solve.converged,
+  });
 }
 
 // G4.4: MG-PCG vs Jacobi-PCG accuracy at 64^3 (contrast field).
@@ -129,8 +142,12 @@ for (const n of QUICK ? [16] : [16, 32]) {
     den += b.x[i] ** 2;
   }
   emit({
-    gate: "G4.4", n, mgIters: a.iterations, mgRes: +a.residual.toExponential(2),
-    jacIters: b.iterations, jacRes: +b.residual.toExponential(2),
+    gate: "G4.4",
+    n,
+    mgIters: a.iterations,
+    mgRes: +a.residual.toExponential(2),
+    jacIters: b.iterations,
+    jacRes: +b.residual.toExponential(2),
     solRel: +Math.sqrt(num / den).toExponential(3),
   });
 }

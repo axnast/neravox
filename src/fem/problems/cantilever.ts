@@ -82,7 +82,5 @@ export function timoshenkoTip(length: number, width: number, height: number, for
   const kappa = 5 / 6;
   const area = width * height;
   const inertia = (width * height ** 3) / 12;
-  return (
-    (force * length ** 3) / (3 * e * inertia) + (force * length) / (kappa * g * area)
-  );
+  return (force * length ** 3) / (3 * e * inertia) + (force * length) / (kappa * g * area);
 }

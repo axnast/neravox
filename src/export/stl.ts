@@ -6,7 +6,10 @@ const HEADER_BYTES = 80;
 const TRIANGLE_BYTES = 50;
 
 /** Writes a binary STL. Normals are computed per triangle, not averaged. */
-export function toBinaryStl(mesh: SurfaceMesh, header = "Neravox topology optimization"): Uint8Array {
+export function toBinaryStl(
+  mesh: SurfaceMesh,
+  header = "Neravox topology optimization",
+): Uint8Array {
   const bytes = new Uint8Array(HEADER_BYTES + 4 + TRIANGLE_BYTES * mesh.triangleCount);
   const view = new DataView(bytes.buffer);
   const text = new TextEncoder().encode(header.slice(0, HEADER_BYTES - 1));

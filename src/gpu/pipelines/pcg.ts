@@ -150,7 +150,10 @@ export function createPcgPipelines(device: GPUDevice): PcgPipelines {
     device.createComputePipeline({
       label: `pcg/${label}`,
       layout: "auto",
-      compute: { module: device.createShaderModule({ code, label: `pcg/${label}.wgsl` }), entryPoint: "main" },
+      compute: {
+        module: device.createShaderModule({ code, label: `pcg/${label}.wgsl` }),
+        entryPoint: "main",
+      },
     });
   return {
     dot: make("dot", DOT_SHADER),

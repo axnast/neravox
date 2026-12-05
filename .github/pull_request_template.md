@@ -26,8 +26,12 @@ and the cost of a "small addition" here is a milestone that never ships._
 
 ```bash
 npm run typecheck
+npm run lint
+npm run format:check
 npm test
 npm run bench:check
+npm run build
+npm audit --audit-level=high
 ```
 
 - [ ] Numbers quoted in this PR come from a run, not from an estimate.

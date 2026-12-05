@@ -56,7 +56,9 @@ function connect(wsUrl) {
     const pending = new Map();
     let id = 1;
     socket.addEventListener("open", () => resolve({ send }));
-    socket.addEventListener("error", (e) => reject(new Error(`websocket error ${e.message ?? ""}`)));
+    socket.addEventListener("error", (e) =>
+      reject(new Error(`websocket error ${e.message ?? ""}`)),
+    );
     socket.addEventListener("message", (event) => {
       const msg = JSON.parse(event.data);
       const waiter = pending.get(msg.id);

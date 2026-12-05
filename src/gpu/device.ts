@@ -182,7 +182,8 @@ export function describeAdapter(adapter: AdapterInfo): string {
     .filter(Boolean)
     .some((word) => !known.has(word.toLowerCase()));
 
-  const parts = description && (core.length === 0 || addsInformation) ? [...core, description] : core;
+  const parts =
+    description && (core.length === 0 || addsInformation) ? [...core, description] : core;
   return parts.length > 0 ? [...new Set(parts)].join(" · ") : "unnamed adapter";
 }
 
@@ -198,7 +199,7 @@ export async function probeDevice(
     return { ok: false, code: "no-webgpu", message: "navigator.gpu is not available." };
   }
 
-  let adapter: GPUAdapter | null = null;
+  let adapter: GPUAdapter | null;
   try {
     adapter = await navigator.gpu.requestAdapter({
       powerPreference: options.powerPreference ?? "high-performance",
@@ -211,7 +212,7 @@ export async function probeDevice(
     return { ok: false, code: "no-adapter", message: "requestAdapter() resolved to null." };
   }
 
-  let device: GPUDevice | null = null;
+  let device: GPUDevice;
   try {
     device = await adapter.requestDevice({
       requiredLimits: {

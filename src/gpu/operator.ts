@@ -68,12 +68,7 @@ export class GpuOperator {
     this.keBuffer = createStorage(device, Float32Array.from(ke), "ke");
     this.factorsBuffer = createStorage(device, new Float32Array(mesh.nElem).fill(1), "factors");
     this.uBuffer = createStorage(device, new Float32Array(mesh.nDof), "u", GPUBufferUsage.COPY_SRC);
-    this.yBuffer = createStorage(
-      device,
-      new Float32Array(mesh.nDof),
-      "y",
-      GPUBufferUsage.COPY_SRC,
-    );
+    this.yBuffer = createStorage(device, new Float32Array(mesh.nDof), "y", GPUBufferUsage.COPY_SRC);
     this.diagBuffer = createStorage(device, new Float32Array(mesh.nDof), "diag");
     const fixedIndices: number[] = [];
     for (let i = 0; i < fixed.length; i++) if (fixed[i]) fixedIndices.push(i);
@@ -124,11 +119,19 @@ export class GpuOperator {
       const r = rho[e]!;
       factors[e] = this.Emin + r * r * r * (1 - this.Emin);
     }
-    this.device.queue.writeBuffer(this.factorsBuffer, 0, factors as unknown as GPUAllowSharedBufferSource);
+    this.device.queue.writeBuffer(
+      this.factorsBuffer,
+      0,
+      factors as unknown as GPUAllowSharedBufferSource,
+    );
   }
 
   setDiagonal(diag: Float32Array): void {
-    this.device.queue.writeBuffer(this.diagBuffer, 0, diag as unknown as GPUAllowSharedBufferSource);
+    this.device.queue.writeBuffer(
+      this.diagBuffer,
+      0,
+      diag as unknown as GPUAllowSharedBufferSource,
+    );
   }
 
   private applyGroupsFor(u: GPUBuffer, y: GPUBuffer): GPUBindGroup[] {

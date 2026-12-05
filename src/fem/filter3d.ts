@@ -29,11 +29,7 @@ export class StencilFilter3D implements DensityFilter {
       for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
           const e = elementIndex(grid, i, j, k);
-          for (
-            let kk = Math.max(0, k - c);
-            kk <= Math.min(nz - 1, k + c);
-            kk++
-          ) {
+          for (let kk = Math.max(0, k - c); kk <= Math.min(nz - 1, k + c); kk++) {
             for (let jj = Math.max(0, j - c); jj <= Math.min(ny - 1, j + c); jj++) {
               for (let ii = Math.max(0, i - c); ii <= Math.min(nx - 1, i + c); ii++) {
                 const d = Math.sqrt((i - ii) ** 2 + (j - jj) ** 2 + (k - kk) ** 2);

@@ -10,12 +10,23 @@ import { pcg } from "../../../src/solver/cg.ts";
 import { denseSolve } from "../../../src/solver/dense.ts";
 
 function uniform(problem: ReturnType<typeof cantilever3D>) {
-  const mg = new MultigridHierarchy(problem.mesh, problem.fixed, problem.Emin, problem.penal, problem.h);
+  const mg = new MultigridHierarchy(
+    problem.mesh,
+    problem.fixed,
+    problem.Emin,
+    problem.penal,
+    problem.h,
+  );
   mg.setDensity(new Float64Array(problem.mesh.nElem).fill(1));
   return mg;
 }
 
-function residual(mg: MultigridHierarchy, b: Float64Array, x: Float64Array, t: Float64Array): number {
+function residual(
+  mg: MultigridHierarchy,
+  b: Float64Array,
+  x: Float64Array,
+  t: Float64Array,
+): number {
   mg.vcycle(0, b, x);
   mg.levels[0]!.op.apply(x, t);
   let s = 0;
@@ -145,7 +156,6 @@ describe("multigrid V-cycle (G4.1)", () => {
   it("converges with rho <= 0.20 at 32^3 on uniform density", () => {
     const p = cantilever3D(32, 32, 32);
     const mg = uniform(p);
-    const op = mg.levels[0]!.op;
     const x = new Float64Array(p.mesh.nDof);
     const t = new Float64Array(p.mesh.nDof);
     const res: number[] = [];

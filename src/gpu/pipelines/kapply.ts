@@ -123,8 +123,7 @@ export interface ApplyPipelines {
 }
 
 export function createApplyPipelines(device: GPUDevice): ApplyPipelines {
-  const module = (code: string, label: string) =>
-    device.createShaderModule({ code, label });
+  const module = (code: string, label: string) => device.createShaderModule({ code, label });
   return {
     zero: device.createComputePipeline({
       label: "kapply/zero",

@@ -1,7 +1,6 @@
 /** In-browser GPU parity harness. Results land on globalThis.__gpuResult. */
 
 import { hex8Ke } from "../../src/core/hex8.ts";
-import { buildMesh } from "../../src/core/mesh.ts";
 import { ElementScatterOperator } from "../../src/fem/cpu/elementScatter.ts";
 import { cantilever3D } from "../../src/fem/problems/cantilever.ts";
 import { probeDevice } from "../../src/gpu/device.ts";
@@ -17,9 +16,20 @@ interface GpuResult {
   adapter?: string;
   fallback?: boolean;
   matvec?: { relative: number; cpuMs: number; gpuMs: number; speedup: number; elements: number };
-  solve?: { relative: number; residual: number; iterations: number; cpuResidual: number; debugScalars?: number[] };
+  solve?: {
+    relative: number;
+    residual: number;
+    iterations: number;
+    cpuResidual: number;
+    debugScalars?: number[];
+  };
   design?: { relative: number; solidVoidAgree: number; maxDelta: number; cpu: number; gpu: number };
-  second?: { adapter: string; matvecRelative: number; solveRelative: number; residual: number } | null;
+  second?: {
+    adapter: string;
+    matvecRelative: number;
+    solveRelative: number;
+    residual: number;
+  } | null;
 }
 
 function random(n: number): Float64Array {
@@ -48,9 +58,10 @@ async function run(): Promise<GpuResult> {
   const { device, report } = probe;
   const adapter = [report.adapter.vendor, report.adapter.architecture].filter(Boolean).join(" · ");
   const errors: string[] = [];
-  (device as GPUDevice & { addEventListener?: (t: string, f: (e: Event) => void) => void }).addEventListener?.(
-    "uncapturederror",
-    (event) => errors.push(String((event as GPUUncapturedErrorEvent).error?.message ?? event)),
+  (
+    device as GPUDevice & { addEventListener?: (t: string, f: (e: Event) => void) => void }
+  ).addEventListener?.("uncapturederror", (event) =>
+    errors.push(String((event as GPUUncapturedErrorEvent).error?.message ?? event)),
   );
   (globalThis as typeof globalThis & { __gpuErrors?: string[] }).__gpuErrors = errors;
 
@@ -132,7 +143,7 @@ async function run(): Promise<GpuResult> {
   for (let i = 0; i < cpuDesign.density.length; i++) {
     const a = gpuDesign.density[i]!;
     const b = cpuDesign.density[i]!;
-    if ((a > 0.5) !== (b > 0.5)) disagree++;
+    if (a > 0.5 !== b > 0.5) disagree++;
     maxDelta = Math.max(maxDelta, Math.abs(a - b));
   }
   const designInfo = {
@@ -190,6 +201,6 @@ async function run(): Promise<GpuResult> {
   };
 }
 
-const result = await run().catch((error) => ({ ok: false, error: String(error) })) as GpuResult;
+const result = (await run().catch((error) => ({ ok: false, error: String(error) }))) as GpuResult;
 (globalThis as typeof globalThis & { __gpuResult?: GpuResult }).__gpuResult = result;
 document.getElementById("out")!.textContent = JSON.stringify(result, null, 2);

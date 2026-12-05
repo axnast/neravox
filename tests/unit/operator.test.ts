@@ -32,9 +32,9 @@ describe("matrix-free operator", () => {
       () => [1, 0, 0],
       () => [0, 1, 0],
       () => [0, 0, 1],
-      (x, y, z) => [0, -z, y],
-      (x, y, z) => [z, 0, -x],
-      (x, y, z) => [-y, x, 0],
+      (_x, y, z) => [0, -z, y],
+      (x, _y, z) => [z, 0, -x],
+      (x, y, _z) => [-y, x, 0],
     ];
     const k = op.dense();
     let kNorm = 0;

@@ -57,7 +57,7 @@ export function ocUpdate(
   let l1 = 0;
   let l2 = 1e9;
   let lmid = 0;
-  let xnew: Float64Array = new Float64Array(n);
+  const xnew: Float64Array = new Float64Array(n);
   let filtered: Float64Array = new Float64Array(n);
   let xPhysNew: Float64Array = new Float64Array(n);
   let bisections = 0;

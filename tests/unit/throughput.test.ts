@@ -17,7 +17,9 @@ describe("single-core throughput (G2.9)", () => {
     const seconds = (performance.now() - start) / 1000 / repeats;
     const macs = mesh.nElem * 24 * 24;
     const rate = macs / seconds;
-    console.log(`throughput: ${(rate / 1e6).toFixed(1)}M MACs/s (${(seconds * 1000).toFixed(1)} ms/matvec)`);
+    console.log(
+      `throughput: ${(rate / 1e6).toFixed(1)}M MACs/s (${(seconds * 1000).toFixed(1)} ms/matvec)`,
+    );
     expect(rate).toBeGreaterThan(50e6);
   }, 30_000);
 });

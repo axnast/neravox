@@ -50,7 +50,11 @@ export function createReadback(device: GPUDevice, size: number, label: string): 
 
 const readbackPool = new WeakMap<GPUDevice, Map<number, GPUBuffer>>();
 
-export async function readF32(device: GPUDevice, buffer: GPUBuffer, count: number): Promise<Float32Array> {
+export async function readF32(
+  device: GPUDevice,
+  buffer: GPUBuffer,
+  count: number,
+): Promise<Float32Array> {
   const bytes = Math.max(4, count * 4);
   let bySize = readbackPool.get(device);
   if (!bySize) {

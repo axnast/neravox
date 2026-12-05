@@ -21,7 +21,12 @@ export class GalerkinOperator implements Operator {
   private readonly tmp: Float64Array;
   private denseCache: Float64Array | null = null;
 
-  constructor(fine: Operator, transfer: Transfer, coarseFixed: Uint8Array, approxDiagonal: Float64Array) {
+  constructor(
+    fine: Operator,
+    transfer: Transfer,
+    coarseFixed: Uint8Array,
+    approxDiagonal: Float64Array,
+  ) {
     this.fine = fine;
     this.transfer = transfer;
     this.coarseFixed = coarseFixed;

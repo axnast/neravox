@@ -7,7 +7,9 @@ import type { IterationRecord } from "../../sim/history.ts";
 interface ProcessLike {
   argv: string[];
 }
-const argv = ((globalThis as typeof globalThis & { process?: ProcessLike }).process?.argv ?? []).slice(2);
+const argv = (
+  (globalThis as typeof globalThis & { process?: ProcessLike }).process?.argv ?? []
+).slice(2);
 
 function option(name: string, fallback: string): string {
   const direct = argv.find((a) => a.startsWith(`--${name}=`));

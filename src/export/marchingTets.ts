@@ -179,7 +179,17 @@ export function extractSurface(
           if (inside.length === 1) {
             const i0 = inside[0]!;
             const [o0, o1, o2] = outside;
-            triangle(crossing(i0, o0!), crossing(i0, o1!), crossing(i0, o2!), ix, iy, iz, ox, oy, oz);
+            triangle(
+              crossing(i0, o0!),
+              crossing(i0, o1!),
+              crossing(i0, o2!),
+              ix,
+              iy,
+              iz,
+              ox,
+              oy,
+              oz,
+            );
           } else if (inside.length === 3) {
             const o0 = outside[0]!;
             const [i0, i1, i2] = inside as [number, number, number];

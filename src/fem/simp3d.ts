@@ -9,7 +9,12 @@ import { pcg } from "../solver/cg.ts";
 import { MultigridHierarchy } from "../solver/multigrid/hierarchy.ts";
 import { ocUpdate } from "../sim/oc.ts";
 import { betaAt, CONTINUATION_BETAS, heaviside, type Projection } from "../sim/heaviside.ts";
-import { applyPassive, applyPassiveDesign, checkPassiveVolume, type PassiveMask } from "../sim/passive.ts";
+import {
+  applyPassive,
+  applyPassiveDesign,
+  checkPassiveVolume,
+  type PassiveMask,
+} from "../sim/passive.ts";
 import { applySymmetry, type Axis } from "../sim/symmetry.ts";
 import type { IterationRecord } from "../sim/history.ts";
 
@@ -86,7 +91,13 @@ export function evaluateCompliance(
   loadCases: readonly Float64Array[],
 ): number[] {
   const sk = sparseKe(hex8Ke(problem.h, problem.nu));
-  const operator = new ElementScatterOperator(problem.mesh, hex8Ke(problem.h, problem.nu), problem.fixed, problem.Emin, problem.penal);
+  const operator = new ElementScatterOperator(
+    problem.mesh,
+    hex8Ke(problem.h, problem.nu),
+    problem.fixed,
+    problem.Emin,
+    problem.penal,
+  );
   operator.setDensity(density);
   const diag = new Float64Array(problem.mesh.nDof);
   operator.diagonal(diag);
@@ -179,7 +190,8 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
         maxIterations: cgMaxIterations,
         tolerance: cgTolerance,
       });
-      if (!solve.converged) throw new Error(`CG failed to converge at design iteration ${iteration}`);
+      if (!solve.converged)
+        throw new Error(`CG failed to converge at design iteration ${iteration}`);
       cgIterations = Math.max(cgIterations, solve.iterations);
       elementEnergies(problem.mesh, sk, solve.x, ce, tmp);
     }

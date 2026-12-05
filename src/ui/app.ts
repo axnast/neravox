@@ -12,10 +12,11 @@ import { cantilever3D } from "../fem/problems/cantilever.ts";
 import { hex8Ke } from "../core/hex8.ts";
 import { GpuOperator } from "../gpu/operator.ts";
 import { optimizeGpu, type GpuSimpResult } from "../gpu/simp.ts";
-import { extractSurface, type SurfaceMesh } from "../export/marchingTets.ts";
+import { extractSurface } from "../export/marchingTets.ts";
 import { meshStats, watertightProblems, type MeshStats } from "../export/meshStats.ts";
 import { toBinaryStl } from "../export/stl.ts";
 import { optimize3d } from "../fem/simp3d.ts";
+import { logEvent } from "../core/log.ts";
 
 export interface DesignApp {
   readonly element: HTMLElement;
@@ -78,7 +79,11 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
   });
   const projectInput = el("input", { type: "checkbox", checked: true });
 
-  const runButton = el("button", { type: "button", class: "btn btn--primary", text: "Run optimization" });
+  const runButton = el("button", {
+    type: "button",
+    class: "btn btn--primary",
+    text: "Run optimization",
+  });
   const downloadButton = el("button", {
     type: "button",
     class: "btn",
@@ -90,7 +95,6 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
   const stats = el("dl", { class: "facts" });
   const error = el("p", { class: "callout callout--bad", hidden: true });
 
-  let mesh: SurfaceMesh | null = null;
   let stl: Uint8Array | null = null;
   let lastRun: DesignRun | null = null;
   let running = false;
@@ -101,10 +105,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       existing.textContent = value;
       return;
     }
-    stats.append(
-      el("dt", { text: name }),
-      el("dd", { "data-stat": name, text: value }),
-    );
+    stats.append(el("dt", { text: name }), el("dd", { "data-stat": name, text: value }));
   }
 
   function appendLog(text: string): void {
@@ -143,17 +144,28 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
     progress.textContent = "starting…";
     progress.className = "pill pill--wait";
 
+    logEvent("run:start", {
+      path: device ? "gpu" : "cpu",
+      grid: [grid.nx, grid.ny, grid.nz],
+      iterations,
+      volfrac,
+      projection: projecting,
+    });
+
     try {
       const problem = cantilever3D(grid.nx, grid.ny, grid.nz, volfrac);
       const iterationsPerBeta = Math.max(1, Math.round(iterations / 6));
       const started = performance.now();
-      const onIteration = (record: {
-        iteration: number;
-        compliance: number;
-        volume: number;
-        change: number;
-        beta?: number;
-      }, cg: number): void => {
+      const onIteration = (
+        record: {
+          iteration: number;
+          compliance: number;
+          volume: number;
+          change: number;
+          beta?: number;
+        },
+        cg: number,
+      ): void => {
         progress.textContent = `iteration ${record.iteration} / ${iterations}`;
         appendLog(
           `#${record.iteration}  c=${record.compliance.toFixed(4)}  ` +
@@ -166,7 +178,13 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
         setStat("CG iterations", String(cg));
       };
 
-      let result: { density: Float64Array; compliance: number; volume: number; iterations: number; worstResidual: number };
+      let result: {
+        density: Float64Array;
+        compliance: number;
+        volume: number;
+        iterations: number;
+        worstResidual: number;
+      };
       if (device) {
         const operator = new GpuOperator(
           device,
@@ -204,7 +222,6 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       const extracted = extractSurface(result.density, problem.grid, problem.h, 0.5, 0);
       const statsNow = meshStats(extracted);
       const problems = watertightProblems(extracted);
-      mesh = extracted;
       stl = toBinaryStl(extracted);
       viewer.setMesh(extracted);
       downloadButton.disabled = false;
@@ -224,27 +241,32 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
         path: device ? "gpu" : "cpu",
       };
       lastRun = runResult;
+      logEvent("run:done", {
+        path: runResult.path,
+        grid: runResult.grid,
+        compliance: result.compliance,
+        volume: result.volume,
+        grayness: runResult.grayness,
+        ms,
+        worstResidual: result.worstResidual,
+        triangles: statsNow.triangleCount,
+        watertight: problems.length === 0,
+      });
 
       setStat("compliance", result.compliance.toFixed(4));
       setStat("volume", result.volume.toFixed(4));
       setStat("grayness", `${(100 * runResult.grayness).toFixed(2)}%`);
       setStat("solver", device ? "WebGPU" : "CPU fallback (no WebGPU)");
-      setStat(
-        "worst CG residual",
-        device ? result.worstResidual.toExponential(2) : "n/a (f64)",
-      );
+      setStat("worst CG residual", device ? result.worstResidual.toExponential(2) : "n/a (f64)");
       setStat("wall time", `${(ms / 1000).toFixed(1)} s`);
       setStat("triangles", String(statsNow.triangleCount));
       setStat("watertight", problems.length === 0 ? "yes" : problems.join(", "));
-      setStat(
-        "STL volume error",
-        `${(((statsNow.volume / fieldVolume) - 1) * 100).toFixed(2)}%`,
-      );
+      setStat("STL volume error", `${((statsNow.volume / fieldVolume - 1) * 100).toFixed(2)}%`);
       progress.textContent = `done in ${(ms / 1000).toFixed(1)} s`;
       progress.className = problems.length === 0 ? "pill pill--ok" : "pill pill--bad";
       appendLog(
         `${extracted.triangleCount} triangles, ` +
-          `volume error ${(((statsNow.volume / fieldVolume) - 1) * 100).toFixed(2)}%, ` +
+          `volume error ${((statsNow.volume / fieldVolume - 1) * 100).toFixed(2)}%, ` +
           `boundary edges ${statsNow.boundaryEdges}`,
       );
       return runResult;
@@ -254,6 +276,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       error.hidden = false;
       progress.textContent = "failed";
       progress.className = "pill pill--bad";
+      logEvent("run:error", { path: device ? "gpu" : "cpu", message }, "error");
       throw cause;
     } finally {
       running = false;
@@ -271,6 +294,12 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+    logEvent("stl:download", {
+      bytes: stl.byteLength,
+      triangles: lastRun.mesh.triangleCount,
+      grid: lastRun.grid,
+      path: lastRun.path,
+    });
     return stl;
   }
 
@@ -282,12 +311,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
   const element = el(
     "section",
     { class: "card" },
-    el(
-      "div",
-      { class: "card-head" },
-      el("h2", { text: "Design space" }),
-      progress,
-    ),
+    el("div", { class: "card-head" }, el("h2", { text: "Design space" }), progress),
     el(
       "div",
       { class: "design" },
@@ -295,10 +319,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
         "div",
         { class: "design-view" },
         viewer.element,
-        el(
-          "p",
-          { class: "muted viewer-hint", text: "drag to orbit · scroll to zoom" },
-        ),
+        el("p", { class: "muted viewer-hint", text: "drag to orbit · scroll to zoom" }),
       ),
       el(
         "div",
@@ -312,15 +333,12 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
           projectInput,
           el("span", { text: "Heaviside projection (β 1 → 32)" }),
         ),
-        el(
-          "p",
-          {
-            class: "note",
-            text: device
-              ? "Cantilever clamped at x = 0, loaded at x = L. The objective is compliance; the constraint is volume."
-              : "WebGPU is unavailable, so this build runs the CPU fallback: 16 × 8 × 8, up to 36 design iterations. The tab will be unresponsive while it solves.",
-          },
-        ),
+        el("p", {
+          class: "note",
+          text: device
+            ? "Cantilever clamped at x = 0, loaded at x = L. The objective is compliance; the constraint is volume."
+            : "WebGPU is unavailable, so this build runs the CPU fallback: 16 × 8 × 8, up to 36 design iterations. The tab will be unresponsive while it solves.",
+        }),
         el("div", { class: "actions" }, runButton, downloadButton),
         stats,
         error,

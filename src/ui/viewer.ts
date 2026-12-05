@@ -92,8 +92,12 @@ export function createViewer(): Viewer {
     }
 
     // Camera: orbit around the mesh centre, orthographic projection.
-    let minX = Infinity, minY = Infinity, minZ = Infinity;
-    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    let minX = Infinity,
+      minY = Infinity,
+      minZ = Infinity;
+    let maxX = -Infinity,
+      maxY = -Infinity,
+      maxZ = -Infinity;
     for (let v = 0; v < mesh.vertexCount; v++) {
       const x = mesh.positions[3 * v]!;
       const y = mesh.positions[3 * v + 1]!;

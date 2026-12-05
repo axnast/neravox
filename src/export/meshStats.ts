@@ -58,7 +58,14 @@ export function meshStats(mesh: SurfaceMesh): MeshStats {
     volume += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6;
   }
 
-  return { vertexCount, triangleCount, boundaryEdges, nonManifoldEdges, duplicateTriangles, volume };
+  return {
+    vertexCount,
+    triangleCount,
+    boundaryEdges,
+    nonManifoldEdges,
+    duplicateTriangles,
+    volume,
+  };
 }
 
 /** Human-readable reasons a mesh fails the G5.5 topology gate. */
@@ -68,7 +75,8 @@ export function watertightProblems(mesh: SurfaceMesh): string[] {
   if (stats.triangleCount === 0) problems.push("no triangles");
   if (stats.boundaryEdges > 0) problems.push(`${stats.boundaryEdges} boundary edges`);
   if (stats.nonManifoldEdges > 0) problems.push(`${stats.nonManifoldEdges} non-manifold edges`);
-  if (stats.duplicateTriangles > 0) problems.push(`${stats.duplicateTriangles} duplicate triangles`);
+  if (stats.duplicateTriangles > 0)
+    problems.push(`${stats.duplicateTriangles} duplicate triangles`);
   if (!(stats.volume > 0)) problems.push(`non-positive volume ${stats.volume}`);
   return problems;
 }

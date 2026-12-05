@@ -77,7 +77,9 @@ function serveDist() {
     }
     try {
       const body = await readFile(file);
-      res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
+      res.writeHead(200, {
+        "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+      });
       res.end(body);
     } catch {
       res.writeHead(500).end("read error");
@@ -110,7 +112,9 @@ function connect(wsUrl) {
     const pending = new Map();
     let nextId = 1;
     socket.addEventListener("open", () => resolve({ send }));
-    socket.addEventListener("error", (event) => reject(new Error(`websocket error ${event.message ?? ""}`)));
+    socket.addEventListener("error", (event) =>
+      reject(new Error(`websocket error ${event.message ?? ""}`)),
+    );
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       const waiter = pending.get(message.id);
@@ -130,14 +134,19 @@ function connect(wsUrl) {
 async function capture(cdp, file) {
   // Let the card finish painting before capturing.
   await new Promise((r) => setTimeout(r, 600));
-  const shot = await cdp.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
+  const shot = await cdp.send("Page.captureScreenshot", {
+    format: "png",
+    captureBeyondViewport: true,
+  });
   await writeFile(file, Buffer.from(shot.data, "base64"));
   console.log(`probe: screenshot ${path.relative(ROOT, file)}`);
 }
 
 async function main() {
   if (typeof WebSocket === "undefined") {
-    console.error("probe: needs Node 22 or newer (global WebSocket). Use the page's download button instead.");
+    console.error(
+      "probe: needs Node 22 or newer (global WebSocket). Use the page's download button instead.",
+    );
     process.exit(1);
   }
   if (!existsSync(path.join(DIST, "index.html"))) {
@@ -176,9 +185,12 @@ async function main() {
   let exitCode = 0;
   try {
     await waitForJson(`http://127.0.0.1:${debugPort}/json/version`, 20_000);
-    const target = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`, {
-      method: "PUT",
-    }).then((r) => r.json());
+    const target = await fetch(
+      `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`,
+      {
+        method: "PUT",
+      },
+    ).then((r) => r.json());
     const cdp = await connect(target.webSocketDebuggerUrl);
     await cdp.send("Page.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -212,7 +224,9 @@ async function main() {
     } else if (report) {
       await mkdir(RESULTS, { recursive: true });
       const stamp = report.timestamp.replace(/[:.]/g, "-");
-      const out = OUT_ARG ? OUT_ARG.slice("--out=".length) : path.join(RESULTS, `${stamp}-device.json`);
+      const out = OUT_ARG
+        ? OUT_ARG.slice("--out=".length)
+        : path.join(RESULTS, `${stamp}-device.json`);
       await writeFile(out, `${JSON.stringify(report, null, 2)}\n`, "utf8");
       console.log(`probe: wrote ${path.relative(ROOT, out)}`);
       console.log(
@@ -221,7 +235,9 @@ async function main() {
           `≈ ${report.capacity.approxMaxGridSide}³ elements`,
       );
       if (report.isFallbackAdapter) {
-        console.warn("probe: this is a fallback (software) adapter — do not use it for benchmarks.");
+        console.warn(
+          "probe: this is a fallback (software) adapter — do not use it for benchmarks.",
+        );
       }
       if (SHOT_ARG) await capture(cdp, SHOT_ARG.slice("--shot=".length));
     }

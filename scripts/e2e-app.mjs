@@ -77,7 +77,9 @@ function serveDist() {
     }
     try {
       const body = await readFile(file);
-      res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
+      res.writeHead(200, {
+        "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+      });
       res.end(body);
     } catch {
       res.writeHead(500).end("read error");
@@ -116,7 +118,9 @@ function connect(wsUrl) {
         },
       }),
     );
-    socket.addEventListener("error", (event) => reject(new Error(`websocket error ${event.message ?? ""}`)));
+    socket.addEventListener("error", (event) =>
+      reject(new Error(`websocket error ${event.message ?? ""}`)),
+    );
     socket.addEventListener("message", (event) => {
       const message = JSON.parse(event.data);
       if (message.id) {
@@ -216,9 +220,12 @@ async function main() {
     });
 
     const url = `http://127.0.0.1:${httpPort}/`;
-    const target = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`, {
-      method: "PUT",
-    }).then((r) => r.json());
+    const target = await fetch(
+      `http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`,
+      {
+        method: "PUT",
+      },
+    ).then((r) => r.json());
     const cdp = await connect(target.webSocketDebuggerUrl);
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
@@ -263,9 +270,15 @@ async function main() {
        })()`,
     );
     const started = Date.now();
-    const run = await evaluate(cdp, "globalThis.__neravox.run().then(r => JSON.parse(JSON.stringify(r)))", 30 * 60_000);
+    const run = await evaluate(
+      cdp,
+      "globalThis.__neravox.run().then(r => JSON.parse(JSON.stringify(r)))",
+      30 * 60_000,
+    );
     report.run = { ...run, wallMs: Date.now() - started };
-    report.notes.push(`ran ${run.iterations} design iterations in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+    report.notes.push(
+      `ran ${run.iterations} design iterations in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    );
 
     const downloaded = await evaluate(cdp, "Boolean(globalThis.__neravox.download())");
     if (!downloaded) throw new Error("the app produced no STL bytes");
@@ -293,7 +306,7 @@ async function main() {
       duplicateTriangles: stats.duplicateTriangles,
       volume: stats.volume,
       fieldVolume: run.fieldVolume,
-      volumeErrorPct: +(((stats.volume / run.fieldVolume) - 1) * 100).toFixed(2),
+      volumeErrorPct: +((stats.volume / run.fieldVolume - 1) * 100).toFixed(2),
       problems,
     };
 

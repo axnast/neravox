@@ -7,7 +7,12 @@ import { StencilFilter3D } from "../fem/filter3d.ts";
 import type { Problem3D } from "../fem/problems/cantilever.ts";
 import { ocUpdate } from "../sim/oc.ts";
 import { betaAt, CONTINUATION_BETAS, heaviside, type Projection } from "../sim/heaviside.ts";
-import { applyPassive, applyPassiveDesign, checkPassiveVolume, type PassiveMask } from "../sim/passive.ts";
+import {
+  applyPassive,
+  applyPassiveDesign,
+  checkPassiveVolume,
+  type PassiveMask,
+} from "../sim/passive.ts";
 import { applySymmetry, type Axis } from "../sim/symmetry.ts";
 import type { IterationRecord } from "../sim/history.ts";
 import type { GpuOperator } from "./operator.ts";

@@ -68,7 +68,8 @@ export function buildTransfer(fine: Grid, coarse: Grid): Transfer {
       const acc = new Float64Array(coarseNodes * 3);
       for (let n = 0; n < fineNodes; n++) {
         for (const { node, weight } of map[n]!) {
-          for (let d = 0; d < 3; d++) acc[3 * node + d] = acc[3 * node + d]! + weight * f[3 * n + d]!;
+          for (let d = 0; d < 3; d++)
+            acc[3 * node + d] = acc[3 * node + d]! + weight * f[3 * n + d]!;
         }
       }
       // R = Pᵀ/8 (full weighting in 3D). A constant scaling keeps R symmetric

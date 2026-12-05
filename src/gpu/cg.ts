@@ -61,7 +61,12 @@ export class GpuPcg {
     this.z = createStorage(device, zero, "pcg/z");
     this.p = createStorage(device, zero, "pcg/p");
     this.q = createStorage(device, zero, "pcg/q");
-    this.scalars = createStorage(device, new Float32Array(8), "pcg/scalars", GPUBufferUsage.COPY_SRC);
+    this.scalars = createStorage(
+      device,
+      new Float32Array(8),
+      "pcg/scalars",
+      GPUBufferUsage.COPY_SRC,
+    );
     this.partials = createStorage(device, new Float32Array(NWG), "pcg/partials");
 
     this.dotParams = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) =>
@@ -70,7 +75,7 @@ export class GpuPcg {
     this.finParams = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) =>
       createUniform(device, Uint32Array.from([NWG, slot, 0, 0]), `pcg/finParams/${slot}`),
     );
-    this.finGroups = this.finParams.map((params, slot) =>
+    this.finGroups = this.finParams.map((params) =>
       device.createBindGroup({
         layout: this.pipelines.finalize.getBindGroupLayout(0),
         entries: [
@@ -135,7 +140,11 @@ export class GpuPcg {
     });
   }
 
-  private dispatch(pass: GPUComputePassEncoder, pipeline: GPUComputePipeline, group: GPUBindGroup): void {
+  private dispatch(
+    pass: GPUComputePassEncoder,
+    pipeline: GPUComputePipeline,
+    group: GPUBindGroup,
+  ): void {
     pass.setPipeline(pipeline);
     pass.setBindGroup(0, group);
     pass.dispatchWorkgroups(Math.ceil(this.n / 64));

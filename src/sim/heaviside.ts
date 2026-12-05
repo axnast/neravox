@@ -46,9 +46,14 @@ export function heaviside(beta: number, eta = 0.5): Projection {
 }
 
 /** β for a 1-based design iteration under a fixed number of iterations per β. */
-export function betaAt(iteration: number, betas: readonly number[], iterationsPerBeta: number): number {
+export function betaAt(
+  iteration: number,
+  betas: readonly number[],
+  iterationsPerBeta: number,
+): number {
   if (betas.length === 0) throw new Error("beta schedule is empty");
-  if (!(iterationsPerBeta >= 1)) throw new Error(`iterationsPerBeta must be >= 1, got ${iterationsPerBeta}`);
+  if (!(iterationsPerBeta >= 1))
+    throw new Error(`iterationsPerBeta must be >= 1, got ${iterationsPerBeta}`);
   const index = Math.min(betas.length - 1, Math.floor((iteration - 1) / iterationsPerBeta));
   return betas[index]!;
 }

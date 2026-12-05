@@ -42,10 +42,14 @@ export function checkPassiveVolume(mask: PassiveMask, volfrac: number): void {
   const { solid, void: empty } = passiveCounts(mask);
   const n = mask.length;
   if (solid / n > volfrac + 1e-12) {
-    throw new Error(`passive solid fraction ${(solid / n).toFixed(4)} exceeds volume target ${volfrac}`);
+    throw new Error(
+      `passive solid fraction ${(solid / n).toFixed(4)} exceeds volume target ${volfrac}`,
+    );
   }
   if (empty / n > 1 - volfrac + 1e-12) {
-    throw new Error(`passive void fraction ${(empty / n).toFixed(4)} exceeds available volume ${1 - volfrac}`);
+    throw new Error(
+      `passive void fraction ${(empty / n).toFixed(4)} exceeds available volume ${1 - volfrac}`,
+    );
   }
 }
 

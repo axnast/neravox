@@ -39,9 +39,9 @@ describe("hex8 element", () => {
       coords.map(() => [1, 0, 0]),
       coords.map(() => [0, 1, 0]),
       coords.map(() => [0, 0, 1]),
-      coords.map(([x, y, z]) => [0, -z!, y!]),
-      coords.map(([x, y, z]) => [z!, 0, -x!]),
-      coords.map(([x, y, z]) => [-y!, x!, 0]),
+      coords.map(([_x, y, z]) => [0, -z!, y!]),
+      coords.map(([x, _y, z]) => [z!, 0, -x!]),
+      coords.map(([x, y, _z]) => [-y!, x!, 0]),
     ];
     for (const mode of modes) {
       const u = new Float64Array(24);

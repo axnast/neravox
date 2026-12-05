@@ -37,7 +37,8 @@ describe("Heaviside projection", () => {
         const lo = Math.max(0, points[i]! - h);
         const hi = Math.min(1, points[i]! + h);
         const numeric =
-          (p.forward(Float64Array.from([hi]))[0]! - p.forward(Float64Array.from([lo]))[0]!) / (hi - lo);
+          (p.forward(Float64Array.from([hi]))[0]! - p.forward(Float64Array.from([lo]))[0]!) /
+          (hi - lo);
         expect(Math.abs(d[i]! - numeric)).toBeLessThan(1e-5);
         expect(d[i]!).toBeGreaterThanOrEqual(0);
       }

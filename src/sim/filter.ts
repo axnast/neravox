@@ -98,7 +98,12 @@ export class SparseFilter implements DensityFilter {
  * Cone filter on an nelx x nely grid, element order e = (i-1)*nely + (j-1).
  * `reverse` flips accumulation order for the chaos probe in gate G1.1.
  */
-export function buildConeFilter2D(nelx: number, nely: number, rmin: number, reverse = false): SparseFilter {
+export function buildConeFilter2D(
+  nelx: number,
+  nely: number,
+  rmin: number,
+  reverse = false,
+): SparseFilter {
   const n = nelx * nely;
   const c = Math.ceil(rmin) - 1;
   const rows: number[][] = Array.from({ length: n }, () => []);

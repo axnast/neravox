@@ -75,6 +75,10 @@ npm test           # unit tests + golden trajectories + chaos probe
 npm run test:golden
 npm run golden     # regenerate golden JSON from the Python reference
 npm run typecheck
+npm run lint       # ESLint (TypeScript + scripts)
+npm run format:check
+npm run audit      # npm audit --audit-level=high
+npm run check      # typecheck + lint + format + tests + bench:check + build
 npm run build
 npm run solve:2d -- --problem mbb --plot
 npm run solve:3d -- --nx 16 --ny 8 --nz 8 --iterations 20
@@ -144,6 +148,11 @@ bench/        harness and recorded runs
 docs/         method, design log, roadmap, gates, benchmark report
 ```
 
+Project files: [CHANGELOG.md](CHANGELOG.md), [CONTRIBUTING.md](CONTRIBUTING.md),
+[COMMERCIAL.md](COMMERCIAL.md) (commercial licensing),
+[docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) (what the app logs, and what it
+deliberately does not).
+
 ## Validation policy
 
 Every milestone has gates written down before the code is judged, in
@@ -175,6 +184,23 @@ and other noncommercial use. **Any commercial use requires a separate written
 license from the copyright holder.** See [LICENSE](LICENSE) for the full terms
 (including the required copyright notice) and
 <https://polyformproject.org/licenses/noncommercial/1.0.0>.
+
+### Using Neravox for commercial work?
+
+The public license does **not** grant commercial use. That includes using the
+hosted app or the source for paid engineering, internal company design tools,
+products you sell, or a hosted/paid service. To request a commercial license,
+email **<kamalsushanta@gmail.com>** with the subject
+**“Neravox commercial license”**, or use this link:
+
+<mailto:kamalsushanta@gmail.com?subject=Neravox%20commercial%20license>
+
+Include your company, intended use, deployment (internal or offered to third
+parties), rough scale and whether you plan private modifications. You will get
+written terms and a quote. **No commercial license exists until it is agreed in
+writing.** Full details: [COMMERCIAL.md](COMMERCIAL.md).
+
+Personal, hobby, academic and other noncommercial use needs no permission.
 
 MIT was the license for earlier commits; this license applies from the commit
 that introduced it onward. Copies already obtained under MIT keep the rights that

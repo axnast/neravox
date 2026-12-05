@@ -31,8 +31,7 @@ body {
   min-height: 100vh;
   background:
     radial-gradient(1100px 520px at 18% -12%, #12233a 0%, transparent 62%),
-    radial-gradient(900px 500px at 100% 0%, #1b1630 0%, transparent 55%),
-    var(--bg);
+    radial-gradient(900px 500px at 100% 0%, #1b1630 0%, transparent 55%), var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-size: 16px;
@@ -117,6 +116,24 @@ body {
   border-color: var(--line);
   background: transparent;
   color: var(--dim);
+}
+
+a.pill {
+  text-decoration: none;
+  transition:
+    border-color 120ms ease,
+    color 120ms ease,
+    background 120ms ease;
+}
+
+a.pill:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #e6f2ff;
+}
+
+.foot a {
+  white-space: nowrap;
 }
 
 .pill--ok {
@@ -298,7 +315,9 @@ summary:hover {
   padding: 0.45rem 0.9rem;
   border-radius: 8px;
   cursor: pointer;
-  transition: border-color 120ms ease, background 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease;
 }
 
 .btn:hover {

@@ -45,9 +45,25 @@ const SHIPPED = {
 
 const CASES = [
   { id: "H1", slug: "bridge", quick: [16, 8, 4], build: (n) => (n ? bridge3D(...n) : bridge3D()) },
-  { id: "H2", slug: "l-bracket", quick: [16, 16, 8], build: (n) => (n ? lBracket3D(...n) : lBracket3D()), passive: true },
-  { id: "H3", slug: "torsion-block", quick: [16, 8, 8], build: (n) => (n ? torsionBlock3D(...n) : torsionBlock3D()) },
-  { id: "H4", slug: "mounting-plate", quick: [16, 16, 4], build: (n) => (n ? mountingPlate3D(...n) : mountingPlate3D()) },
+  {
+    id: "H2",
+    slug: "l-bracket",
+    quick: [16, 16, 8],
+    build: (n) => (n ? lBracket3D(...n) : lBracket3D()),
+    passive: true,
+  },
+  {
+    id: "H3",
+    slug: "torsion-block",
+    quick: [16, 8, 8],
+    build: (n) => (n ? torsionBlock3D(...n) : torsionBlock3D()),
+  },
+  {
+    id: "H4",
+    slug: "mounting-plate",
+    quick: [16, 16, 4],
+    build: (n) => (n ? mountingPlate3D(...n) : mountingPlate3D()),
+  },
 ];
 
 function gitSha() {
@@ -83,7 +99,6 @@ function summarize(id, slug, problem, result, passive) {
   const reVolumeErrorPct = fieldVolume > 0 ? (reStats.volume / fieldVolume - 1) * 100 : Infinity;
 
   let passiveReport = null;
-  let materialVolumeFraction = null;
   if (passive) {
     let maxDeviation = 0;
     let passiveElements = 0;
@@ -96,8 +111,9 @@ function summarize(id, slug, problem, result, passive) {
     let materialCount = 0;
     for (const m of passive) if (m !== -1) materialCount++;
     let materialDensity = 0;
-    for (let e = 0; e < passive.length; e++) if (passive[e] !== -1) materialDensity += result.density[e];
-    materialVolumeFraction = materialDensity / materialCount;
+    for (let e = 0; e < passive.length; e++)
+      if (passive[e] !== -1) materialDensity += result.density[e];
+    const materialVolumeFraction = materialDensity / materialCount;
     passiveReport = {
       passiveElements,
       maxPassiveDeviation: maxDeviation,

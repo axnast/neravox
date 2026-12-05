@@ -8,7 +8,13 @@ import { denseSolve } from "../../src/solver/dense.ts";
 
 function small(problem: ReturnType<typeof cantilever3D>) {
   const ke = hex8Ke();
-  const op = new ElementScatterOperator(problem.mesh, ke, problem.fixed, problem.Emin, problem.penal);
+  const op = new ElementScatterOperator(
+    problem.mesh,
+    ke,
+    problem.fixed,
+    problem.Emin,
+    problem.penal,
+  );
   const diag = new Float64Array(problem.mesh.nDof);
   op.diagonal(diag);
   return { op, diag, dense: op.dense() };

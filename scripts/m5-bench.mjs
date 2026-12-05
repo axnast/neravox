@@ -13,10 +13,9 @@
 import { cantilever3D } from "../src/fem/problems/cantilever.ts";
 import { optimize3d, evaluateCompliance } from "../src/fem/simp3d.ts";
 import { nodeIndex } from "../src/core/grid.ts";
-import { applySymmetry, symmetryError } from "../src/sim/symmetry.ts";
+import { symmetryError } from "../src/sim/symmetry.ts";
 
 const quick = process.argv.includes("--quick");
-const ITERATIONS_PER_BETA = 12;
 const BETA_STAGES = 6;
 
 function log(gate, payload) {
@@ -102,7 +101,11 @@ function gate53() {
   const iterations = 36;
 
   const designs = cases.map((single) =>
-    optimize3d(problem, { maxIterations: iterations, projection: projected(iterations), loadCases: [single] }),
+    optimize3d(problem, {
+      maxIterations: iterations,
+      projection: projected(iterations),
+      loadCases: [single],
+    }),
   );
   const multi = optimize3d(problem, {
     maxIterations: iterations,
@@ -172,7 +175,10 @@ function gate54() {
   });
 }
 
-const which = process.argv.slice(2).filter((a) => a.startsWith("--gate=")).map((a) => a.slice(7));
+const which = process.argv
+  .slice(2)
+  .filter((a) => a.startsWith("--gate="))
+  .map((a) => a.slice(7));
 const gates = which.length > 0 ? which : ["52", "53", "54"];
 for (const gate of gates) {
   if (gate === "52") gate52();

@@ -28,14 +28,21 @@ function formatBytes(bytes) {
 }
 
 function cell(value) {
-  return String(value ?? "—").replace(/\|/g, "\\|").replace(/\n/g, " ");
+  return String(value ?? "—")
+    .replace(/\|/g, "\\|")
+    .replace(/\n/g, " ");
 }
 
 function table(headers, rows) {
   const head = `| ${headers.map(cell).join(" | ")} |`;
   const rule = `| ${headers.map(() => "---").join(" | ")} |`;
   const body = rows.map((row) => `| ${row.map(cell).join(" | ")} |`).join("\n");
-  return rows.length ? `${head}\n${rule}\n${body}` : `${head}\n${rule}\n| _no runs recorded_ |${headers.slice(1).map(() => " |").join("")}`;
+  return rows.length
+    ? `${head}\n${rule}\n${body}`
+    : `${head}\n${rule}\n| _no runs recorded_ |${headers
+        .slice(1)
+        .map(() => " |")
+        .join("")}`;
 }
 
 function shortDate(iso) {
@@ -87,13 +94,15 @@ function validate(record) {
   }
   if (record.kind === "device-probe") {
     if (!record.limits || typeof record.limits.maxStorageBufferBindingSize !== "number") {
-      issues.push('device-probe needs limits.maxStorageBufferBindingSize');
+      issues.push("device-probe needs limits.maxStorageBufferBindingSize");
     }
-    if (!record.adapter || typeof record.adapter !== "object") issues.push("device-probe needs adapter");
+    if (!record.adapter || typeof record.adapter !== "object")
+      issues.push("device-probe needs adapter");
   }
   if (record.kind === "solve") {
     for (const key of ["problem", "elements", "ms"]) {
-      if (typeof record[key] !== "number" && typeof record[key] !== "string") issues.push(`solve needs "${key}"`);
+      if (typeof record[key] !== "number" && typeof record[key] !== "string")
+        issues.push(`solve needs "${key}"`);
     }
   }
   return issues;
@@ -106,9 +115,10 @@ function render(records) {
   const probeTable = table(
     ["Captured (UTC)", "Adapter", "Fallback", "Storage binding", "1M-element field", "Max grid"],
     probes.map((r) => {
-      const adapter = [r.adapter.vendor, r.adapter.architecture, r.adapter.device]
-        .filter(Boolean)
-        .join(" · ") || r.adapter.description || "unnamed";
+      const adapter =
+        [r.adapter.vendor, r.adapter.architecture, r.adapter.device].filter(Boolean).join(" · ") ||
+        r.adapter.description ||
+        "unnamed";
       const binding = r.limits.maxStorageBufferBindingSize;
       const fits = r.capacity?.millionElementFieldFits;
       return [
@@ -123,7 +133,17 @@ function render(records) {
   );
 
   const solveTable = table(
-    ["Captured (UTC)", "Problem", "Grid", "Elements", "CG its", "Solve", "Total", "Device", "Commit"],
+    [
+      "Captured (UTC)",
+      "Problem",
+      "Grid",
+      "Elements",
+      "CG its",
+      "Solve",
+      "Total",
+      "Device",
+      "Commit",
+    ],
     solves.map((r) => {
       const sha = r.gitSha ?? r.provenance?.gitSha;
       const device = r.adapter?.description || r.adapter?.vendor || r.provenance?.device || "—";
@@ -134,7 +154,11 @@ function render(records) {
         typeof r.elements === "number" ? r.elements.toLocaleString("en-US") : r.elements,
         r.cgIterations,
         typeof r.solveMs === "number" ? `${r.solveMs.toFixed(1)} ms` : "—",
-        typeof r.ms === "number" ? (r.ms >= 1000 ? `${(r.ms / 1000).toFixed(1)} s` : `${r.ms.toFixed(1)} ms`) : r.ms,
+        typeof r.ms === "number"
+          ? r.ms >= 1000
+            ? `${(r.ms / 1000).toFixed(1)} s`
+            : `${r.ms.toFixed(1)} ms`
+          : r.ms,
         device,
         sha ? `\`${String(sha).slice(0, 7)}\`` : "—",
       ];

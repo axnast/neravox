@@ -28,7 +28,8 @@ describe("marching tetrahedra", () => {
     expect(stats.triangleCount).toBeGreaterThan(0);
     expect(watertightProblems(mesh)).toEqual([]);
     const exact = (4 / 3) * Math.PI * radius ** 3;
-    expect(Math.abs(stats.volume / exact - 1)).toBeLessThan(0.05);  });
+    expect(Math.abs(stats.volume / exact - 1)).toBeLessThan(0.05);
+  });
 
   it("closes a design that touches the domain boundary", () => {
     // half the domain solid: the surface is open before padding, closed after

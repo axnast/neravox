@@ -1,5 +1,12 @@
 import "./style.css";
-import { APP_NAME, APP_TAGLINE, MILESTONE, REPO_URL } from "./config";
+import {
+  APP_NAME,
+  APP_TAGLINE,
+  COMMERCIAL_EMAIL,
+  COMMERCIAL_MAILTO,
+  MILESTONE,
+  REPO_URL,
+} from "./config";
 import { el } from "./ui/dom";
 import { formatBytes, formatCount, formatGridSide } from "./ui/format";
 import {
@@ -54,7 +61,10 @@ function limitsTable(limits: DeviceLimits): HTMLElement {
         "tr",
         {},
         el("th", { scope: "row", text: key }),
-        el("td", { class: "num", text: isByteLimit(key) ? formatBytes(value) : formatCount(value) }),
+        el("td", {
+          class: "num",
+          text: isByteLimit(key) ? formatBytes(value) : formatCount(value),
+        }),
         el("td", { class: "num muted", text: String(value) }),
       ),
     );
@@ -62,7 +72,17 @@ function limitsTable(limits: DeviceLimits): HTMLElement {
   return el(
     "table",
     { class: "limits" },
-    el("thead", {}, el("tr", {}, el("th", { text: "Limit" }), el("th", { text: "Value" }), el("th", { text: "Raw" }))),
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("th", { text: "Limit" }),
+        el("th", { text: "Value" }),
+        el("th", { text: "Raw" }),
+      ),
+    ),
     body,
   );
 }
@@ -134,12 +154,18 @@ function renderReport(report: DeviceReport, device: GPUDevice): void {
   body.replaceChildren(
     facts([
       ["Adapter", describeAdapter(report.adapter)],
-      ["Fallback adapter", report.isFallbackAdapter ? "yes — software or compatibility path" : "no"],
+      [
+        "Fallback adapter",
+        report.isFallbackAdapter ? "yes — software or compatibility path" : "no",
+      ],
       ["Features", report.features.length ? report.features.join(", ") : "none"],
       ["Largest storage binding", formatBytes(report.limits.maxStorageBufferBindingSize ?? 0)],
       ["Largest single buffer", formatBytes(report.limits.maxBufferSize ?? 0)],
       ["Design-space capacity", formatGridSide(report.capacity.approxMaxGridSide)],
-      ["Workgroup", `${formatCount(report.limits.maxComputeInvocationsPerWorkgroup ?? 0)} invocations`],
+      [
+        "Workgroup",
+        `${formatCount(report.limits.maxComputeInvocationsPerWorkgroup ?? 0)} invocations`,
+      ],
     ]),
     el(
       "p",
@@ -189,7 +215,20 @@ function shell(): HTMLElement {
         { class: "lede" },
         "Define a design space, supports and loads. Neravox searches for the stiffest layout of material that fits a volume budget, then hands you an STL. No install, no server, no upload.",
       ),
-      el("div", { class: "pills" }, el("span", { class: "pill", text: `milestone ${MILESTONE.current} of ${MILESTONE.total}` }), el("span", { class: "pill pill--ghost", text: MILESTONE.label })),
+      el(
+        "div",
+        { class: "pills" },
+        el("span", {
+          class: "pill",
+          text: `milestone ${MILESTONE.current} of ${MILESTONE.total}`,
+        }),
+        el("span", { class: "pill pill--ghost", text: MILESTONE.label }),
+        el("a", {
+          class: "pill pill--ghost",
+          href: COMMERCIAL_MAILTO,
+          text: "commercial use? get a licence",
+        }),
+      ),
     ),
 
     el(
@@ -198,7 +237,12 @@ function shell(): HTMLElement {
       el(
         "section",
         { class: "card" },
-        el("div", { class: "card-head" }, el("h2", { text: "Design space" }), el("span", { class: "pill pill--wait", text: "starting…" })),
+        el(
+          "div",
+          { class: "card-head" },
+          el("h2", { text: "Design space" }),
+          el("span", { class: "pill pill--wait", text: "starting…" }),
+        ),
         el("p", { class: "muted", text: "Preparing the WebGPU device." }),
       ),
     ),
@@ -206,8 +250,17 @@ function shell(): HTMLElement {
     el(
       "section",
       { class: "card" },
-      el("div", { class: "card-head" }, el("h2", { text: "Device probe" }), el("span", { id: "probe-status", class: "pill pill--wait", text: "probing…" })),
-      el("div", { id: "probe-body" }, el("p", { class: "muted", text: "Asking the adapter for its limits…" })),
+      el(
+        "div",
+        { class: "card-head" },
+        el("h2", { text: "Device probe" }),
+        el("span", { id: "probe-status", class: "pill pill--wait", text: "probing…" }),
+      ),
+      el(
+        "div",
+        { id: "probe-body" },
+        el("p", { class: "muted", text: "Asking the adapter for its limits…" }),
+      ),
     ),
 
     el(
@@ -221,21 +274,55 @@ function shell(): HTMLElement {
           "div",
           {},
           el("h3", { text: "Voxel SIMP" }),
-          el("p", { text: "Hex8 elements, one shared 24×24 stiffness matrix, K never assembled. That is what keeps a million elements inside GPU memory." }),
+          el("p", {
+            text: "Hex8 elements, one shared 24×24 stiffness matrix, K never assembled. That is what keeps a million elements inside GPU memory.",
+          }),
         ),
         el(
           "div",
           {},
           el("h3", { text: "PCG + multigrid" }),
-          el("p", { text: "Conjugate gradients with a geometric multigrid preconditioner — the part that decides whether a browser can solve this at a useful resolution." }),
+          el("p", {
+            text: "Conjugate gradients with a geometric multigrid preconditioner — the part that decides whether a browser can solve this at a useful resolution.",
+          }),
         ),
         el(
           "div",
           {},
           el("h3", { text: "Printable output" }),
-          el("p", { text: "Density filter, Heaviside projection, marching tetrahedra at 0.5, binary STL. The surface is watertight by construction, not by repair." }),
+          el("p", {
+            text: "Density filter, Heaviside projection, marching tetrahedra at 0.5, binary STL. The surface is watertight by construction, not by repair.",
+          }),
         ),
       ),
+    ),
+
+    el(
+      "section",
+      { class: "card card--quiet", id: "licensing" },
+      el("div", { class: "card-head" }, el("h2", { text: "Licence" })),
+      el(
+        "p",
+        {},
+        "Neravox is free for personal, hobby, research, educational and other noncommercial use under the PolyForm Noncommercial License 1.0.0. ",
+        el("strong", {
+          text: "Commercial use — including commercial engineering projects and internal company tools — is not granted by that licence.",
+        }),
+        " It needs a separate written licence from the copyright holder.",
+      ),
+      el(
+        "p",
+        {},
+        "To request one, email ",
+        link(COMMERCIAL_MAILTO, COMMERCIAL_EMAIL),
+        " with the subject “Neravox commercial license”. Include your company, intended use, deployment and rough scale. ",
+        link(`${REPO_URL}/blob/main/COMMERCIAL.md`, "Read the commercial licensing notes"),
+        ".",
+      ),
+      el("p", {
+        class: "muted",
+        text: "No commercial licence exists until it is agreed in writing. Nothing about your designs is uploaded; they never leave this tab.",
+      }),
     ),
 
     el(
@@ -252,7 +339,17 @@ function shell(): HTMLElement {
         " · ",
         link(REPO_URL, "Source"),
       ),
-      el("p", { class: "muted", text: "PolyForm Noncommercial license. Design files never leave this tab." }),
+      el(
+        "p",
+        { class: "muted" },
+        "Free for personal, hobby, research and educational use under the PolyForm Noncommercial license. ",
+        "Design files never leave this tab. ",
+        el("strong", {
+          text: "Commercial use — including commercial engineering — requires a licence: ",
+        }),
+        link(COMMERCIAL_MAILTO, "request one by email"),
+        ".",
+      ),
     ),
   );
 }
