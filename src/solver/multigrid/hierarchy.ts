@@ -299,15 +299,27 @@ export class MultigridHierarchy implements Preconditioner {
   }
 }
 
-/** Power estimate of ρ(D⁻¹K), so the smoother stays stable. */
+/**
+ * Upper estimate of `ρ(D⁻¹K)`, so the smoother stays stable.
+ *
+ * Power iteration approaches the largest eigenvalue from below, and 20 steps is
+ * not enough once the top of the spectrum clusters: at 64³ it returned 2.73
+ * against 3.09 converged. A Chebyshev smoother is only non-expansive on its
+ * interval, so an underestimate makes it amplify the modes above `λmax` - the
+ * 64³ V-cycle diverged at 3.14 per cycle with the 20-step value. 60 steps plus a
+ * 5% margin keeps the estimate above the true eigenvalue; the measured 64³ ratio
+ * drops to 0.155, and 32³ stays at 0.153 (was 0.151).
+ */
 function spectralRadius(op: Operator, diag: Float64Array): number {
+  const POWER_ITERATIONS = 60;
+  const SPECTRAL_MARGIN = 1.05;
   const n = op.nDof;
   const v = new Float64Array(n);
   for (let i = 0; i < n; i++) v[i] = Math.sin(i * 0.37) + 0.3 * Math.cos(i * 0.11);
   const t = new Float64Array(n);
   const w = new Float64Array(n);
   let lambda = 1;
-  for (let k = 0; k < 20; k++) {
+  for (let k = 0; k < POWER_ITERATIONS; k++) {
     op.apply(v, t);
     for (let i = 0; i < n; i++) w[i] = t[i]! / diag[i]!;
     let norm = 0;
@@ -317,7 +329,7 @@ function spectralRadius(op: Operator, diag: Float64Array): number {
     for (let i = 0; i < n; i++) v[i] = w[i]! / norm;
     lambda = norm;
   }
-  return Math.max(lambda, 1e-6);
+  return Math.max(lambda, 1e-6) * SPECTRAL_MARGIN;
 }
 
 /** Fixed mask for a coarse mesh, inherited from the corresponding fine nodes. */
