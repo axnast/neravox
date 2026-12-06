@@ -10,7 +10,7 @@ code exists.
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done** except G4.3 (128³ over budget) and G4.5 (no GPU hierarchy); G4.1/G4.2/G4.4 pass; G4.2 high-contrast case fixed and measured; G4.3 measured at 32³ |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done except G4.1 at 128³ and G4.5**; G4.1 passes at 32³ (ρ = 0.1512) but 128³ measures ρ = 0.6155 (gate ≤ 0.25, not met); G4.2/G4.3/G4.4 pass, including the 32³→128³ G4.3 pair (15→16 iters, growth 1.0667); G4.5 has no GPU hierarchy |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; artifacts delivered) |
 
@@ -76,9 +76,12 @@ Delivered so far:
   ρ(D⁻¹K)); coarsest dense `f64 LDLᵀ`. Optional `coarseIters=40` near-exact
   level-1 solve. The generalised `Preconditioner` interface in `src/solver/cg.ts`
   accepts either a Jacobi diagonal or a hierarchy.
-- G4.1 pass: uniform-density V-cycle convergence factor **ρ = 0.151** at 32³
-  (gate ≤ 0.20), 8 pre-floor samples averaged; 128³ threshold pending (runtime
-  budget exceeded in the CPU reference implementation).
+- G4.1 pass at 32³: uniform-density V-cycle convergence factor **ρ = 0.1512**
+  (gate ≤ 0.20), 8 pre-floor samples averaged. The 128³ leg completed on
+  2026-12-06 at `365e3a0`: **ρ = 0.6155** (16 samples, 7 levels), above the gate
+  ≤ 0.25, so **G4.1 is not met at 128³**; the standalone cycle is not
+  h-independent and **diverges at 64³ (6 levels, ρ≈3.14)**. The PCG-MG deliverable
+  still passes G4.3 at 128³.
 - G4.2 **pass (amended 2026-12-04)**: the high-contrast failure came from a
   density-restriction order bug that made the coarse V-cycles stagnate. After
   the fix, a near-exact iterative solve of the level-1 Galerkin system

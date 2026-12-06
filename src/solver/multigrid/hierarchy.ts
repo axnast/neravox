@@ -260,16 +260,27 @@ export class MultigridHierarchy implements Preconditioner {
 
     const next = this.levels[levelIndex + 1]!;
     level.transfer.restrict(level.res, next.rhs);
+    // Full-weighting restriction of a residual that is zero on the fine fixed
+    // nodes still deposits a nonzero value on the coarse fixed nodes (the
+    // first interior fine node has weight 1/2 there). The coarse operator has
+    // identity rows on those nodes, so leaving the restricted value in place
+    // makes the coarse correction violate the Dirichlet boundary and injects a
+    // fixed-face error into every cycle. Enforce the homogeneous boundary on
+    // the coarse RHS and solution.
+    for (let i = 0; i < next.rhs.length; i++) if (next.fixed[i]) next.rhs[i] = 0;
     next.sol.fill(0);
     this.coarseSolve(levelIndex, next.rhs, next.sol);
+    for (let i = 0; i < next.sol.length; i++) if (next.fixed[i]) next.sol[i] = 0;
     if (this.cycle === "W") {
       // At the coarsest level the second recursive call is just another
       // direct solve, which is correct (and cheap).
       next.op.apply(next.sol, next.tmp);
       for (let i = 0; i < next.rhs.length; i++) next.res2[i] = next.rhs[i]! - next.tmp[i]!;
+      for (let i = 0; i < next.rhs.length; i++) if (next.fixed[i]) next.res2[i] = 0;
       next.sol2.fill(0);
       this.coarseSolve(levelIndex, next.res2, next.sol2);
       for (let i = 0; i < next.sol.length; i++) next.sol[i] = next.sol[i]! + next.sol2[i]!;
+      for (let i = 0; i < next.sol.length; i++) if (next.fixed[i]) next.sol[i] = 0;
     }
 
     level.transfer.prolong(next.sol, level.correction);
@@ -312,11 +323,17 @@ function spectralRadius(op: Operator, diag: Float64Array): number {
 /** Fixed mask for a coarse mesh, inherited from the corresponding fine nodes. */
 function fixedAtLevel(fine: Mesh3D, fixed: Uint8Array, mesh: Mesh3D): Uint8Array {
   if (mesh === fine) return fixed;
+  const sx = Math.round(fine.nx / mesh.nx);
+  const sy = Math.round(fine.ny / mesh.ny);
+  const sz = Math.round(fine.nz / mesh.nz);
   const out = new Uint8Array(mesh.nDof);
   for (let k = 0; k <= mesh.nz; k++) {
     for (let j = 0; j <= mesh.ny; j++) {
       for (let i = 0; i <= mesh.nx; i++) {
-        const fineNode = nodeIndex(fine, 2 * i, 2 * j, 2 * k);
+        // Map this coarse node to its coincident node on the ORIGINAL fine
+        // mesh (2^level spacing), not to the immediate parent. Using 2*i at
+        // every level silently shifts the mask for levels >= 2.
+        const fineNode = nodeIndex(fine, sx * i, sy * j, sz * k);
         const coarseNode = nodeIndex(mesh, i, j, k);
         for (let c = 0; c < 3; c++) out[3 * coarseNode + c] = fixed[3 * fineNode + c]!;
       }

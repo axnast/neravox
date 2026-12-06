@@ -144,14 +144,20 @@ per-level `ω`/weights chosen from a power estimate `ρ(D⁻¹K)`; `omegaScale=1
 `lambdaMin = lambdaMax/10`. With `chebyshev=0`, fallback is damped Jacobi with
 `ω = omegaScale / lambdaMax` (not fixed `ω=2/3`). `SMOOTHER_W=2/3` exists for
 compatibility but the shipped smoother uses the measured `lambdaMax`. Fixed
-Chebyshev weights are linear, so the cycle remains a symmetric preconditioner;
-no flexible-CG is required. Default cycle is V; optional W exists.
+Chebyshev weights are linear, so the cycle is deterministic and standard PCG is
+used. We do **not** claim a proven symmetric preconditioner: a symmetry test in
+the A-inner product was attempted and did not pass at the tested tolerance, so
+the PCG-MG evidence is empirical (`G4.3`/`G4.4`). Flexible CG is not used.
+Default cycle is V; optional W exists.
 
-`M⁻¹` is one V-cycle. Measured M4 results: `ρ=0.151` at `32³` uniform; `ρ=0.4544`
-at `16³` and `ρ=0.2439` at `32³` for high contrast with corrected density
-restriction and `coarseIters=40`; PCG-MG `5/15` iterations at `32³`, `15` vs
-`971` Jacobi at `64³`. See `docs/RESULTS.md`. The app itself still uses GPU
-Jacobi-PCG; multigrid is a separate CPU preconditioner.
+`M⁻¹` is one V-cycle. Measured M4 results: `ρ=0.1512` at `32³` uniform and
+`ρ=0.6155` at `128³` (gate `≤0.25`, **not met**; the standalone cycle is not
+h-independent at 7 levels and diverges at `64³`, 6 levels); `ρ=0.4544` at `16³`
+and `ρ=0.2439` at `32³` for high
+contrast with corrected density restriction and `coarseIters=40`; PCG-MG
+`15→16` iterations at `32³→128³` (growth `1.0667`, pass), `15` vs `971` Jacobi at
+`64³`. See `docs/RESULTS.md`. The app itself still uses GPU Jacobi-PCG;
+multigrid is a separate CPU preconditioner.
 
 ## 6. Optimization
 

@@ -1,8 +1,11 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: CLOSED** 2026-12-04. G4.1 pass at 32³, G4.2 **pass (amended)** at
-16³ (ρ = 0.4544; 32³ confirmation **ρ = 0.2439**), G4.3 measured at
-32³ (128³ over runtime budget), G4.4 pass, G4.5 open (no GPU hierarchy).
+**Status: CLOSED** 2026-12-04, amended 2026-12-06. G4.1 pass at 32³
+(ρ = 0.1512); **G4.1 128³ measured ρ = 0.6155, not met** (gate ≤ 0.25). G4.2
+**pass (amended)** at 16³ (ρ = 0.4544; 32³ confirmation **ρ = 0.2439**). G4.3
+**pass**: 15 → 16 iterations at 32³ → 128³, growth 1.0667 (gate ≤ 1.5×). G4.4
+pass. G4.5 open (no GPU hierarchy). The deliverable PCG-MG meets its 128³ gate;
+the standalone V-cycle does not.
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
@@ -44,8 +47,10 @@ publish the negative result. Do not keep tuning indefinitely.
   `omegaScale=1.6`, `lambdaMin=lambdaMax/10`, per-level spectral estimate. With
   `chebyshev=0`, fallback is damped Jacobi `ω=omegaScale/lambdaMax`. **V(2,2)**
   means two pre- and two post-smoothing passes with identical scaling so the
-  cycle is linear/symmetric and plain CG is valid; registered gate text saying
-  only damped Jacobi `ω=2/3` is superseded by current `MultigridHierarchy`.
+  cycle is linear; plain CG is used. Symmetry of the V-cycle preconditioner is
+  **not claimed**: the attempted A-inner-product test did not pass at the tested
+  tolerance. Registered gate text saying only damped Jacobi `ω=2/3` is
+  superseded by current `MultigridHierarchy`.
 - **G4.3** (`coarseIters=0`, contrast field, `1e-6`, `maxIterations=500`) emits
   a 32³ baseline + large-grid pair in one `mg-bench` run on one commit and prints
   `G4.3-pair` with `growth=largeIters/baselineIters`, `meetsLargeIterationBudget`
@@ -161,3 +166,18 @@ publish the negative result. Do not keep tuning indefinitely.
   solRel 3.69e-7; the `setDensity` order fix helps G4.3/G4.4 too, correcting my
   earlier "unchanged" note). The 32³ G4.2 confirmation ρ = 0.2439 stands. No
   thresholds changed.
+- **2026-12-06 — G4.1 128³ measured; G4.3 pair passes.** `npm run mg:bench -- --n 128`
+  on `365e3a0` completed (about 7.5 h on the CPU reference). G4.1@128³ gives
+  **ρ = 0.6155** (16 samples, 7 levels), above the gate ≤ 0.25, so **G4.1 is not
+  met at 128³**; the 32³ pass (ρ = 0.1512) stands and the two factors are not
+  within 25%. The same run's registered G4.3 pair gives **15 iterations at 32³
+  and 16 at 128³**, growth **1.0667** (gate ≤ 1.5×), large-N 16 ≤ 20, both
+  `converged: true`, residuals 5.22e-7 / 4.69e-7 → **pass**. G4.4 is unchanged
+  (MG 15 vs Jacobi 971, `solRel = 2.945e-7`). Raw record:
+  [`bench/mg/2026-12-06T08-04-42Z-365e3a0.json`](../../bench/mg/2026-12-06T08-04-42Z-365e3a0.json).
+  The standalone V-cycle is not h-independent at 7 levels; the PCG-MG
+  deliverable is. A separate 64³ probe (6 levels, not a registered gate)
+  **diverges** (ρ ≈ 3.14; random-RHS reproducible) on both `365e3a0` and the
+  boundary-fixed tree; the coarse-fixed-boundary fix is a correctness fix and
+  does not change the ratio. The PCG-MG deliverable is unaffected. No thresholds
+  changed.

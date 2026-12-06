@@ -8,6 +8,29 @@ short human history.
 
 ## [Unreleased]
 
+### Changed
+
+- Completed the paired 32³/128³ multigrid gate run on `365e3a0`. **G4.3 passes**
+  (15→16 PCG-MG iterations, growth 1.0667, both converged to ~5e-7) and **G4.4
+  passes** (15 vs 971 iterations, `solRel=2.945e-7`). **G4.1 passes at 32³**
+  (`ρ=0.1512`) but measures **`ρ=0.6155` at 128³**, so G4.1 is **not met at
+  128³**; the standalone V-cycle is not h-independent at 7 levels. Raw record:
+  `bench/mg/2026-12-06T08-04-42Z-365e3a0.json`.
+- Fixed full-weighting restriction at coarse fixed nodes: the restricted RHS and
+  coarse solution are now masked, so a cycle cannot inject a nonzero correction
+  on the Dirichlet face. Also fixed the coarse fixed-mask mapping for levels ≥ 2.
+  Confirmed at 64³ (`maxFixed` 1.7e-6 → 0); the convergence ratio is unchanged,
+  so this is a correctness fix, not a gate change.
+- Recorded a pre-existing limitation: the standalone V-cycle diverges at 64³
+  (`ρ≈3.14`, random-RHS reproducible, 6 levels). The PCG-MG deliverable is
+  unaffected (`G4.3`/`G4.4` pass), but no symmetric/PD preconditioner or
+  mesh-independent standalone cycle is claimed.
+- `mg-bench` now marks only **tracked** modifications as `dirty`; untracked
+  benchmark outputs no longer invalidate provenance.
+- Removed the claim that the V-cycle is a symmetric preconditioner: the
+  attempted A-inner-product test did not pass at the tested tolerance, so the
+  PCG-MG evidence is documented as empirical (`G4.3`/`G4.4`).
+
 ## [0.1.0] — 2026-12-05
 
 First shipped version: a browser-native 3D topology-optimization app.

@@ -190,4 +190,28 @@ describe("multigrid V-cycle (G4.1)", () => {
     }
     expect(Math.sqrt(num / den)).toBeLessThan(1e-9);
   });
+
+  it("does not inject a correction on the fixed boundary", () => {
+    const p = cantilever3D(8, 8, 8);
+    const mg = uniform(p);
+    const r = new Float64Array(p.mesh.nDof);
+    for (let i = 0; i < r.length; i++) r[i] = p.fixed[i] ? 0 : Math.sin(i * 0.37);
+    const out = new Float64Array(p.mesh.nDof);
+    mg.apply(r, out);
+    for (let i = 0; i < out.length; i++) {
+      if (p.fixed[i]) expect(Math.abs(out[i]!)).toBeLessThan(1e-14);
+    }
+  });
+
+  it("maps fixed nodes to the original fine mesh at levels >= 2", () => {
+    const p = cantilever3D(8, 8, 8);
+    const fixed = p.fixed.slice();
+    // Fine node (4,4,4) is free in the cantilever; level 2's (1,1,1) is the
+    // same point. The old 2*i mapping looked at fine (2,2,2) and missed it.
+    const fineNode = nodeIndex(p.grid, 4, 4, 4);
+    for (let c = 0; c < 3; c++) fixed[3 * fineNode + c] = 1;
+    const mg = new MultigridHierarchy(p.mesh, fixed, p.Emin, p.penal, p.h);
+    const coarseNode = nodeIndex(mg.levels[2]!.mesh, 1, 1, 1);
+    for (let c = 0; c < 3; c++) expect(mg.levels[2]!.fixed[3 * coarseNode + c]).toBe(1);
+  });
 });

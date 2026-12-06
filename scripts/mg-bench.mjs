@@ -40,7 +40,9 @@ function git(args) {
 }
 
 const GIT_SHA = git(["rev-parse", "HEAD"]);
-const GIT_DIRTY = git(["status", "--porcelain", "--untracked-files=all"]).length > 0;
+// Benchmark outputs are untracked files under bench/; they must not mark the
+// source tree dirty. Only tracked modifications change the provenance flag.
+const GIT_DIRTY = git(["status", "--porcelain", "--untracked-files=no"]).length > 0;
 
 function mapDensity(nx, ny, nz) {
   const rho = new Float64Array(nx * ny * nz);

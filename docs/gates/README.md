@@ -27,7 +27,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 1 | [milestone-1.md](milestone-1.md) | passed except G1.2 (unsourced) |
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
-| 4 | [milestone-4.md](milestone-4.md) | closed — G4.1/G4.2/G4.4 pass (G4.2 amended 2026-12-04); G4.3 128³ over budget, G4.5 open |
+| 4 | [milestone-4.md](milestone-4.md) | closed — G4.1 passes at 32³ but **128³ ρ=0.6155 and 64³ diverges (ρ≈3.14)**; G4.2 pass (amended); G4.3 pass (15→16, growth 1.0667); G4.4 pass; G4.5 open |
 | 5 | [milestone-5.md](milestone-5.md) | closed — all six gates measured; G5.1/G5.5/G5.6 with dated amendments |
 | 6 | [milestone-6.md](milestone-6.md) | evaluated 2026-12-05 — G6.1–G6.4 pass; G6.5 not tested (no printer; STLs + protocol delivered) |
 

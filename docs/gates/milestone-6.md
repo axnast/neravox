@@ -152,5 +152,6 @@ the definition says so.
   `milestone-1.md` does not actually contain them (contradicting `milestone-5.md`'s
   "registered in milestone-1.md"); no held-out run yet. G6.1 mirrors `milestone-5.md`'s
   no-tuning rule. Physical-print gate G6.5 optional per ROADMAP. No thresholds
-  changed; M4's 128³ G4.1/G4.3-over-budget, G4.5, G3.5, G1.2 remain known open
-  items and are not M6 gates.
+  changed; M4's G4.1 128³ standalone V-cycle (ρ=0.6155, not met) and 64³
+  divergence (ρ≈3.14), G4.5, G3.5 and G1.2 remain known open items and are not M6
+  gates. M4's G4.3 128³ pair now passes (15→16 iterations, growth 1.0667).

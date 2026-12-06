@@ -198,11 +198,48 @@ document.
 
 | Gate | Result | Evidence |
 |------|--------|----------|
-| G4.1 | **pass** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.151** at 32³ (gate ≤ 0.20); 8 pre-floor samples averaged. The 128³ measurement exceeded the practical runtime budget and is pending; G4.1's dev-grid criterion is met. |
+| G4.1 | **pass at 32³; 128³ not met** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.1512** at 32³ (gate ≤ 0.20; 8 pre-floor samples). The 128³ leg completed on 2026-12-06 at `365e3a0` (7 levels): ρ = **0.6155** (16 samples), above the gate ≤ 0.25; the two factors are not within 25% either. The standalone V-cycle is not h-independent at 7 levels. The deliverable PCG-MG still passes G4.3 at 128³ and G4.4 at 64³. Raw record: [`bench/mg/2026-12-06T08-04-42Z-365e3a0.json`](../bench/mg/2026-12-06T08-04-42Z-365e3a0.json). |
 | G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4544** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50). Gate measured at 16³; 32³ confirmation **ρ = 0.2439** at n=32 (standalone re-measurement, 16-cycle variant, 2026-12-04; official `npm run mg:bench` re-run separate). Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
-| G4.3 | **measured at 32³; 128³ over budget** | PCG-MG iterations to a measured 1e-6 relative residual: **5** at 32³ (uniform), **15** at 32³ (contrast, `npm run mg:bench -- --n 32`, 2026-12-04; was **41** before the G4.2 density-restriction fix); gate ≤ 20 at 128³, growth ≤1.5× from 32³ to 128³ (128³ measurement over runtime budget, pending). |
+| G4.3 | **pass** | PCG-MG iterations to a measured 1e-6 relative residual: **15** at 32³ and **16** at 128³ (contrast field, `coarseIters=0`, max 500) in one paired run on `365e3a0`, 2026-12-06; growth **1.0667** (gate ≤ 1.5×), large-N **16 ≤ 20**, both `converged: true`; final residuals **5.22e-7** / **4.69e-7**. Earlier 32³-only run: 15 iterations (was 41 before the G4.2 density-restriction fix). |
 | G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
 | G4.5 | **open** | No GPU hierarchy built yet; CPU-only validation so far. |
+
+## G4.1 128³ measured; standalone V-cycle is not h-independent (2026-12-06)
+
+The registered 128³ G4.1 leg now has a completed measurement on commit
+`365e3a0` (`npm run mg:bench -- --n 128`, about 7.5 h on the CPU reference). At
+constant density the 32³ factor is **ρ = 0.1512** (gate ≤ 0.20), but the 128³
+factor is **ρ = 0.6155** (gate ≤ 0.25), with 16 samples and 7 levels (32³: 8
+samples, 5 levels). The residual sequence shows a fast initial phase followed by a
+slow asymptotic phase (~0.61 per cycle); the two factors are not within the
+gate's 25% band. **G4.1 is therefore not met at 128³.** This is recorded as an
+open limitation, not retro-fitted to the 32³ pass.
+
+The deliverable is the PCG-MG preconditioner, not the standalone cycle. The same
+run's registered G4.3 pair reaches **16 iterations at 128³** (15 at 32³, growth
+1.0667, both converged to ~5e-7), so the preconditioner meets its 128³ gate.
+G4.4 also passes at 64³. The standalone-cycle degradation is the remaining
+solver-quality gap; it is a diagnostic, not the deliverable. Raw evidence:
+[`bench/mg/2026-12-06T08-04-42Z-365e3a0.json`](../bench/mg/2026-12-06T08-04-42Z-365e3a0.json).
+The record's `"dirty": true` is a false positive from the old harness counting
+untracked files under `bench/`; the tracked tree was clean at `365e3a0`
+(`git status --porcelain -uno` empty). `mg-bench` now ignores untracked outputs
+when setting `dirty`.
+
+### 64³ standalone probe diverges (2026-12-06)
+
+The standalone V-cycle was also probed at 64³ (6 levels), which is not a
+registered gate. It **diverges**: over 20 cycles the true residual grows from
+2.26e-3 to 1.44e6, a ratio of **3.1418** per cycle. A random RHS reproduces the
+same 3.142 ratio, so this is not a property of the cantilever load; the
+stationary iteration has a mode with an eigenvalue of magnitude > 1. The
+coarse-fixed-boundary fix changes `maxFixed` from 1.7e-6 to 0 but leaves the 64³
+ratio unchanged (the pre-fix and post-fix residual sequences are identical), so
+the divergence is pre-existing and not caused by that fix. PCG-MG is unaffected
+at 64³ (`G4.4`: 15 iterations, `solRel = 2.945e-7`). Conclusion: the V-cycle is
+an effective PCG preconditioner but is **not** a convergent standalone solver at
+every grid; do not claim a symmetric/PD preconditioner or a mesh-independent
+standalone cycle.
 
 ## G4.2 resolved: the coarse levels were stagnating (2026-12-04)
 
@@ -285,6 +322,19 @@ known approximation; it does not change the G4.2 conclusion.
 3. Restriction was row-normalised under the old scaling, which is not the
    Galerkin pair with trilinear prolongation. Replaced by `R = Pᵀ/8`; scaled
    adjoint `⟨Pc,f⟩=8⟨c,Rf⟩`, `A_c=RAP=PᵀAP/8`; constant cancels in V-cycle.
+4. Full-weighting restriction of a residual that is zero on the fine fixed nodes
+   still deposits a nonzero value on the coarse fixed nodes (the adjacent
+   interior node has weight 1/2 there). The coarse operator has identity rows
+   there, so the coarse solve returned that value and the cycle injected a
+   fixed-face correction. The coarse RHS and solution are now masked at fixed
+   DOFs (including the W-cycle branch), and a unit test asserts a zero
+   fixed-boundary output. Confirmed at 64³: `maxFixed` drops from 1.7e-6 to 0,
+   with the convergence ratio unchanged, so this is a correctness fix and not a
+   convergence-factor change.
+5. `fixedAtLevel` mapped every coarse level with `2*i`, which is correct only for
+   level 1; for level 2 and deeper it sampled the wrong fine node. It now uses
+   the actual `fine/mesh` spacing (`2^level`), with a unit test that fixes a
+   non-boundary node at fine `(4,4,4)` and checks level-2 `(1,1,1)`.
 
 ## Deliverables
 
@@ -292,12 +342,18 @@ known approximation; it does not change the G4.2 conclusion.
 - `src/solver/cg.ts` — generalised preconditioner interface (`Float64Array`
   diagonal or `Preconditioner`)
 - `tests/unit/multigrid/multigrid.test.ts` — transfers, Galerkin symmetry/SPD,
-  Galerkin consistency, uniform ρ ≤ 0.2 (32³), MG-PCG vs dense solve
+  Galerkin consistency, uniform ρ ≤ 0.2 (32³), MG-PCG vs dense solve,
+  fixed-boundary V-cycle output, level-≥2 fixed-mask mapping
 - `scripts/mg-bench.mjs` (+ `npm run mg:bench`)
 
 `G4.1` timing is split: `setupMs`, `convergenceMs`, `pcgMs`, and `msPerVcycle`.
 `msPerVcycle` times 20 warmed-up `mg.vcycle(0,p.loads,x)` calls only (no hierarchy
-setup, no `op.apply`, no PCG); `timedVcycles=20`.
+setup, no `op.apply`, no PCG); `timedVcycles=20`. On the 2026-12-06 run:
+32³ `setupMs=11047`, `convergenceMs=78159`, `pcgMs=19677`,
+`msPerVcycle=4028.35`; 128³ `setupMs=810596`, `convergenceMs=7232949`,
+`pcgMs=2186069`, `msPerVcycle=358813.2`. The 128³ leg is over the practical
+wall-time budget, but G4.1 is a convergence-factor gate, not a time gate; the
+time is reported so the cost is not hidden.
 
 ## Commands
 

@@ -3,6 +3,7 @@ node_modules
 package-lock.json
 bench/results
 bench/stl
+bench/mg
 reference
 docs
 tests/golden

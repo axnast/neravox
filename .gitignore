@@ -4,3 +4,6 @@ dist/
 .DS_Store
 .vite/
 coverage/
+
+# Local mg-bench captures; commit curated evidence under bench/mg/ instead.
+bench/mg128*/
