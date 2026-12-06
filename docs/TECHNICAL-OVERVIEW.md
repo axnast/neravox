@@ -73,8 +73,9 @@ docs/           method, design log, roadmap, gates, benchmarks, results, physica
 ### Numerical core
 
 - **No assembled global `K`.** Element stiffness `k_e^0` is shared. `K u` is
-  applied element-wise. CPU scatters serially; GPU uses eight dispatches, one
-  per `(i&1, j&1, k&1)` element-parity class, no atomics, deterministic order.
+  applied element-wise. CPU scatters serially; GPU writes per-element partials
+  and reduces over an incident-element table (two dispatches, no atomics,
+  deterministic order).
 - **CPU reference is f64 TypeScript.** WebGPU fields are `f32`. CPU fallback is
   used when WebGPU is unavailable; `?nogpu` forces it.
 - **Linear solve:** standard preconditioned conjugate gradients from `u₀ = 0`.
@@ -276,7 +277,7 @@ are registered before code. Amendments are dated and old text preserved.
 
 ### Milestone 4 — geometric multigrid (`docs/gates/milestone-4.md`)
 
-- `G4.1`: uniform V-cycle `ρ=0.1512` at `32³` (gate `≤0.20`); **`128³` `ρ=0.6155` (gate `≤0.25`) — not met**; standalone cycle is not h-independent at 7 levels and **diverges at `64³` (6 levels, `ρ≈3.14`)**.
+- `G4.1`: uniform V-cycle `ρ=0.1534` at `32³` (gate `≤0.20`) and `ρ=0.1558` at `128³` (gate `≤0.25`) - **pass, h-independent** (within 1.6%).
 - `G4.2`: high-contrast `ρ=0.4544` at `16³`; gate `≤0.50`; `32³` `ρ=0.2439`.
 - `G4.3`: `32³` `5` uniform / `15` contrast iterations to `1e-6`; **`32³→128³` pair `15→16`, growth `1.0667`, both converged — pass**.
 - `G4.4`: MG-PCG vs Jacobi `64³`, solution rel `2.945e-7`; `15` vs `971` iterations.
@@ -311,7 +312,7 @@ All registered gates measured. Feature set:
 - `G6.5` **not tested:** no printer/load hardware; optimized L-bracket +
   equal-mass protocol in `PHYSICAL.md`; STLs delivered. Not counted as a physical
   result.
-- `npm run check` currently: **23 test files, 94 tests**; `bench:check` valid;
+- `npm run check` currently: **24 test files, 100 tests**; `bench:check` valid;
   Prettier/lint/typecheck/build/audit clean.
 
 **M6 held-out results (CPU f64 reference, commit `23110f3`, 2026-12-05T12:25:49Z):**
@@ -379,7 +380,7 @@ All registered gates measured. Feature set:
 - **External compliance anchor closed.** `G1.2` passes against the pinned listing under GNU Octave 11.3.0 (`233.7146` vs `233.714573`, `1.2e-7`); the paper itself prints no numeric compliance.
 - **Second GPU not tested.** `G3.5`; only AMD RDNA-2 observed; no cross-vendor
   performance claim; software fallback marked not benchmarked.
-- **Multigrid gaps.** `G4.1` standalone V-cycle: `ρ=0.6155` at `128³` (gate `≤0.25`, not met) and **diverges at `64³` (`ρ≈3.14`)**, while the PCG-MG deliverable passes `G4.3` (`15→16` iterations, growth `1.0667`) and `G4.4`; `G4.5` deferred (no GPU hierarchy); high-contrast limitation documented; **app uses GPU Jacobi-PCG**.
+- **Multigrid gaps.** `G4.1` now passes at `32³`/`128³` after the Chebyshev spectral fix; V-cycle symmetry/SPD is still not proven (no symmetric-preconditioner claim); `G4.5` deferred (no GPU hierarchy); high-contrast limitation documented; **app uses GPU Jacobi-PCG**.
 - **CPU fallback is smaller/slower.** `?nogpu` / no WebGPU; CPU max iterations
   capped; not a WebGPU performance number.
 - **No WebGPU in unsupported browser.** Chrome/Edge/Safari WebGPU requirements;

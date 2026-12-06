@@ -66,13 +66,13 @@ The global `K` is never assembled. For every element:
 y[gather_e] += E_e · k_e⁰ · u[gather_e] ,    E_e = E_min + x_e^p (1 − E_min)
 ```
 
-On the CPU this is a plain scatter loop. On the GPU it becomes eight dispatches,
-one per element parity class `(i&1, j&1, k&1)`. Two elements in the same class
-differ by at least 2 in some axis, so they share no nodes: within a dispatch there
-are no write conflicts and the accumulation order is fixed. Deterministic, no
-atomics. Because every interior node is touched by exactly one element of each
-class, class 0 stores and classes 1–7 add, which removes 7/8 of the read-modify-write
-traffic on `y`.
+On the CPU this is a plain scatter loop. On the GPU the shipped operator is a
+**gather form in two dispatches**: the first writes per-element partial vectors
+into a `partial[e][24]` buffer, the second visits each node, sums its (at most
+eight) incident element contributions from an incident-element table, and applies
+the fixed-DOF mask (`y[d] = u[d]`). Deterministic - a fixed summation order, no
+atomics. The earlier eight-parity scatter (one dispatch per `(i&1, j&1, k&1)`
+class) reached only ~12× at 32³ and is superseded; see D12 in `docs/DESIGN.md`.
 
 ## 4. Boundary conditions
 
@@ -139,24 +139,28 @@ scaling is not the coarse operator. Coarsest level is solved directly with dense
 Galerkin operator/diagonal is updated.
 
 **Smoother.** V(2,2): two pre- and two post-smoothing passes. Shipped default is
-**Chebyshev-4** (`chebyshev=4`, Chebyshev-Richardson damped smoother) with
-per-level `ω`/weights chosen from a power estimate `ρ(D⁻¹K)`; `omegaScale=1.6`.
-`lambdaMin = lambdaMax/10`. With `chebyshev=0`, fallback is damped Jacobi with
-`ω = omegaScale / lambdaMax` (not fixed `ω=2/3`). `SMOOTHER_W=2/3` exists for
-compatibility but the shipped smoother uses the measured `lambdaMax`. Fixed
-Chebyshev weights are linear, so the cycle is deterministic and standard PCG is
-used. We do **not** claim a proven symmetric preconditioner: a symmetry test in
-the A-inner product was attempted and did not pass at the tested tolerance, so
-the PCG-MG evidence is empirical (`G4.3`/`G4.4`). Flexible CG is not used.
-Default cycle is V; optional W exists.
+**Chebyshev-4** (`chebyshev=4`, Chebyshev-Richardson damped smoother): four
+Richardson steps per pass with weights `1/θᵢ` at the Chebyshev nodes
+`θᵢ ∈ [λmin, λmax]`, `λmin = λmax/10`, from a per-level power estimate of
+`λmax(D⁻¹K)`. The estimate runs **60 power iterations with a 5% margin**: power
+iteration approaches `λmax` from below, and an underestimate makes the polynomial
+amplify the modes above its interval (measured: the 64³ V-cycle diverged at
+3.14/cycle with the old 20-step estimate, 0.155 with the margin). `omegaScale=1.6`
+applies only to the Jacobi fallback: with `chebyshev=0`,
+`ω = omegaScale / λmax` (not fixed `ω=2/3`). `SMOOTHER_W=2/3` exists for
+compatibility but the shipped smoother uses the measured `λmax`. Fixed Chebyshev
+weights are linear, so the cycle is deterministic and standard PCG is used. We do
+**not** claim a proven symmetric preconditioner: a symmetry test in the A-inner
+product was attempted and did not pass at the tested tolerance, so the PCG-MG
+evidence is empirical (`G4.3`/`G4.4`). Flexible CG is not used. Default cycle is V;
+optional W exists.
 
-`M⁻¹` is one V-cycle. Measured M4 results: `ρ=0.1512` at `32³` uniform and
-`ρ=0.6155` at `128³` (gate `≤0.25`, **not met**; the standalone cycle is not
-h-independent at 7 levels and diverges at `64³`, 6 levels); `ρ=0.4544` at `16³`
-and `ρ=0.2439` at `32³` for high
-contrast with corrected density restriction and `coarseIters=40`; PCG-MG
-`15→16` iterations at `32³→128³` (growth `1.0667`, pass), `15` vs `971` Jacobi at
-`64³`. See `docs/RESULTS.md`. The app itself still uses GPU Jacobi-PCG;
+`M⁻¹` is one V-cycle. Measured M4 results after the 2026-12-06 spectral fix:
+`ρ=0.1534` at `32³` and `ρ=0.1558` at `128³` uniform (gates `≤0.20`/`≤0.25`, both
+pass; factors within 1.6%); `ρ=0.4571` at `16³` and `ρ=0.2446` at `32³` for high
+contrast with corrected density restriction and `coarseIters=40`; PCG-MG `16`
+iterations at `32³`, with the `32³→128³` pair and G4.4 being re-measured after
+the fix. See `docs/RESULTS.md`. The app itself still uses GPU Jacobi-PCG;
 multigrid is a separate CPU preconditioner.
 
 ## 6. Optimization
@@ -174,9 +178,10 @@ Sensitivity:
 x̃ᵢ = Σⱼ wᵢⱼ xⱼ / Σⱼ wᵢⱼ ,    wᵢⱼ = max(0, r_min − ‖cᵢ − cⱼ‖₂)
 ```
 
-The 3D stencil at `r_min = 1.5h` is `5³ = 125` taps. The Euclidean kernel is not
-separable; do not substitute a tensor-product kernel, which changes the result and
-invalidates the 2D anchor. Backward pass:
+The 3D stencil at `r_min = 1.5h` is a `3³` window with **19 nonzero taps**: the
+eight cube corners are at distance `√3 > 1.5` and get zero weight. The Euclidean
+kernel is not separable; do not substitute a tensor-product kernel, which changes
+the result and invalidates the 2D anchor. Backward pass:
 
 ```
 ∂c/∂xⱼ = Σᵢ (∂c/∂x̃ᵢ) · wᵢⱼ / Σₖ wᵢₖ
@@ -200,8 +205,11 @@ B_e = p x_e^{p−1} (1 − E_min) u_eᵀ k_e⁰ u_e / λ
 x_e ← clamp(x_e · B_e^{1/2}, max(0, x_e − 0.2), min(1, x_e + 0.2))
 ```
 
-λ is found by bisection on `log λ ∈ [−9, 9]` until the volume constraint is met to
-1e-6. The move limit is 0.2 and the damping exponent is 1/2.
+λ is found by bisection on `λ ∈ [0, 1e9]` (the reference's interval) until the
+relative λ width is `1e-3`. That leaves a volume error of roughly `5e-4·V` (the
+derivation is in milestone 1's G1.3); callers needing tighter volume pass
+`volumeTolerance` (M5/M6 use `1e-4`, G5.2 `1e-6`). The move limit is 0.2 and the
+damping exponent is 1/2.
 
 **Passive regions** are re-clamped after every update (0 or 1, bit-exact). The
 filter still sees them, which is the standard formulation and keeps the projection
@@ -235,10 +243,15 @@ amplified.
 
 ## 8. Export
 
-Element densities → nodal field by averaging the 8 surrounding elements, padded with
-zeros outside the design space so the surface closes into a manifold. Marching cubes
-at 0.5, then 3 Taubin smoothing iterations at `λ = 0.5`, then binary STL. A
-watertightness check (every edge shared by exactly two triangles) gates the export.
+Element densities are sampled at element centres and padded with void outside the
+design space, so a design that touches the domain boundary still closes into a
+manifold. Marching **tetrahedra** at iso `0.5` (six tetrahedra per cube with a
+shared diagonal, so neighbouring cells agree on every face) produces the surface;
+each triangle is oriented from the inside/outside centroids and the whole mesh is
+flipped if its signed volume is negative. The triangles are written directly as a
+binary STL - no smoothing and no repair pass. A watertightness check (every edge
+shared by exactly two triangles), plus non-manifold, duplicate-triangle and
+positive-volume checks, gates the export.
 
 ## 9. Pinned constants
 
@@ -254,6 +267,6 @@ watertightness check (every edge shared by exactly two triangles) gates the expo
 | `η` | 0.5 | Projection. |
 | β schedule | 1,2,4,8,16,32 | Every 20 iterations or on change < 0.01. |
 | volume tol | 1e-6 | |
-| CG tol | 1e-6 relative true residual | |
-| CG max iterations | 2000 | A hit here is a failure to report, not a pass. |
-| MC threshold | 0.5 | On the projected density, node-averaged. |
+| CG tol | 1e-10 / 1e-4 / 1e-6 | Relative **true** residual, per path: `1e-10` is the `pcg`/`optimize3d` default, `1e-4` the shipped app and M6 held-out, `1e-6` `mg-bench`, `1e-8` the G4.2 coarse solve. |
+| CG max iterations | 2000 / 1500 / 500 | App and M6 `2000`; `optimize3d` default `1500`; `mg-bench` G4.3/G4.4 `500`. A hit here is a failure to report, not a pass. |
+| Isosurface threshold | 0.5 | On the projected density, sampled at element centres. |

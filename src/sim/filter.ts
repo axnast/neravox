@@ -1,5 +1,6 @@
 /**
- * Density filter, shared by the 2D reference and the future 3D path.
+ * Density filter interface, shared by the 2D reference (`SparseFilter`) and the
+ * 3D solver (`StencilFilter3D`), so `oc.ts` is common to both.
  *
  * The sparse implementation here is exact and is what milestone 1 uses. It is
  * deliberately hidden behind an interface: a million-element 3D grid cannot

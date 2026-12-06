@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  // Set base to "/<repo-name>/" if deploying to GitHub Pages.
+  // Relative asset URLs work both for local preview and for the GitHub Pages
+  // subpath deployment (https://axnast.github.io/neravox/).
   base: "./",
 });

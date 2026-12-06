@@ -1,11 +1,12 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: CLOSED** 2026-12-04, amended 2026-12-06. G4.1 pass at 32³
-(ρ = 0.1512); **G4.1 128³ measured ρ = 0.6155, not met** (gate ≤ 0.25). G4.2
-**pass (amended)** at 16³ (ρ = 0.4544; 32³ confirmation **ρ = 0.2439**). G4.3
-**pass**: 15 → 16 iterations at 32³ → 128³, growth 1.0667 (gate ≤ 1.5×). G4.4
-pass. G4.5 deferred (no GPU hierarchy; amended 2026-12-06). The deliverable PCG-MG
-meets its 128³ gate; the standalone V-cycle does not.
+**Status: CLOSED** 2026-12-04, amended 2026-12-06. G4.1 **passes**: ρ = 0.1534
+at 32³ and ρ = 0.1558 at 128³ (gates ≤ 0.20 / ≤ 0.25, factors within 1.6%) after
+the Chebyshev spectral fix. G4.2 **pass (amended)** at 16³ (ρ = 0.4571; 32³
+confirmation ρ = 0.2446). G4.3 **pass** on the earlier record (15 → 16
+iterations at 32³ → 128³, growth 1.0667); the pair is being re-measured. G4.4
+pass on the earlier record; re-measuring. G4.5 deferred (no GPU hierarchy;
+amended 2026-12-06).
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
@@ -188,3 +189,16 @@ publish the negative result. Do not keep tuning indefinitely.
   registered gate text above is retained; G4.5 is recorded as **deferred**
   rather than open, and no wall-time or storage number is claimed. No other
   threshold changed.
+- **2026-12-06 — Chebyshev spectral estimate fixed; G4.1 passes at 128³.** The
+  smoother built its interval from a 20-step power estimate of `λmax(D⁻¹A)`.
+  Power iteration converges from below and the underestimate grows with mesh
+  size (64³: 2.73 vs 3.09 converged, 12% low), so the true top modes lay outside
+  the Chebyshev interval and the polynomial amplified them: the 64³ V-cycle
+  diverged at 3.14 per cycle, worse with more smoothing passes (V(3,3): 6.63).
+  The estimate now runs 60 steps with a 5% margin (`spectralRadius`,
+  `src/solver/multigrid/hierarchy.ts`; commit `3428026`). Measured on the fixed
+  tree: **G4.1@32 ρ=0.1534, G4.1@128 ρ=0.1558** (gate ≤ 0.25, **pass**; the two
+  factors within 1.6%), 64³ probe **0.155** (was 3.14), G4.2@16 0.4571, G4.2@32
+  0.2446, G4.3@32 16 iterations. No threshold changed. The 128³ G4.3 pair and
+  G4.4 are being re-measured; the numbers in the earlier entries are the pre-fix
+  record.

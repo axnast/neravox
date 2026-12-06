@@ -1,4 +1,7 @@
-/** Matrix-free hex8 K·u on the GPU: eight element-parity dispatches. */
+/** Matrix-free hex8 K·u on the GPU. The shipped path is the gather form below
+ * (compute per-element partials, then reduce over incident elements, two
+ * dispatches). The eight-parity scatter shaders are kept as the superseded
+ * alternative recorded in docs/DESIGN.md D12a. */
 
 const ZERO_SHADER = /* wgsl */ `
 @group(0) @binding(0) var<storage, read_write> y: array<f32>;

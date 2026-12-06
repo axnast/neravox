@@ -32,7 +32,7 @@ function gitOk(args) {
 }
 
 function fileStamp(iso) {
-  return iso.replace(/[:.]/g, "-").replace("Z", "Z");
+  return iso.replace(/[:.]/g, "-");
 }
 
 const child = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", E2E], {

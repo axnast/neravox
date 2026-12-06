@@ -118,7 +118,7 @@ function renderFailure(code: Parameters<typeof describeProbeFailure>[0]): void {
     el(
       "p",
       { class: "muted" },
-      "Without WebGPU, Neravox cannot run. The page still loads, and the device probe reports why it stopped. Details: ",
+      "WebGPU is unavailable, so the 3D solver runs on the CPU fallback at a smaller grid (16 × 8 × 8). The device probe reports why WebGPU stopped. Details: ",
       link(`${REPO_URL}#requirements`, "requirements"),
       ".",
     ),

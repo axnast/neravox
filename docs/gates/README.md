@@ -12,8 +12,9 @@ Every milestone is judged by gates written **before** the code they judge.
    value stays visible. Silent edits are the failure mode this whole directory
    exists to prevent.
 3. **Dev set / held-out set.** Parameters are tuned on the dev problems (2D MBB,
-   cantilever). Held-out problems are named in the milestone-1 document and are not
-   executed until milestone 6.
+   cantilever). The held-out problems (bridge, L-bracket, torsion block, mounting
+   plate) are defined in the milestone-6 document - milestone-1 and -5 only name
+   the set - and are not executed until milestone 6.
 4. **Measured, not estimated.** A gate that says "within 1e-6" needs a number that
    came from a run, with the command and the device recorded.
 5. **Failures are published.** A failed gate is a result. It goes in the amendment
@@ -27,7 +28,7 @@ Every milestone is judged by gates written **before** the code they judge.
 | 1 | [milestone-1.md](milestone-1.md) | **passed** — G1.2 closed 2026-12-06 against the pinned listing under Octave |
 | 2 | [milestone-2.md](milestone-2.md) | **passed** |
 | 3 | [milestone-3.md](milestone-3.md) | passed except G3.5 (second GPU unavailable) |
-| 4 | [milestone-4.md](milestone-4.md) | closed — G4.1 passes at 32³ but **128³ ρ=0.6155 and 64³ diverges (ρ≈3.14)**; G4.2 pass (amended); G4.3 pass (15→16, growth 1.0667); G4.4 pass; G4.5 deferred (amended) |
+| 4 | [milestone-4.md](milestone-4.md) | closed — **G4.1 passes at 32³ (0.1534) and 128³ (0.1558)** after the 2026-12-06 spectral fix; G4.2 pass (amended); G4.3/G4.4 pass on the earlier record, pair re-measuring; G4.5 deferred (amended) |
 | 5 | [milestone-5.md](milestone-5.md) | closed — all six gates measured; G5.1/G5.5/G5.6 with dated amendments |
 | 6 | [milestone-6.md](milestone-6.md) | evaluated 2026-12-05 — G6.1–G6.4 pass; G6.5 not tested (no printer; STLs + protocol delivered) |
 

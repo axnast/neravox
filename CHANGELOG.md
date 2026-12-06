@@ -10,6 +10,13 @@ short human history.
 
 ### Changed
 
+- Fixed the Chebyshev smoother's spectral estimate: 60 power iterations with a
+  5% margin instead of 20 with none. Power iteration converges from below and
+  the old estimate was 12% low at 64³, so the polynomial amplified the modes
+  above its interval - the standalone V-cycle diverged at 3.14/cycle there.
+  Re-measured: **G4.1 passes at 128³ (ρ=0.1558, was 0.6155)** and 32³ (0.1534);
+  64³ probe 3.14 → 0.155; G4.2 0.4571/0.2446; G4.3@32 16 iterations. No gate
+  threshold changed. This supersedes the G4.1 conclusions in the entries below.
 - Recorded **G4.5 (GPU multigrid hierarchy) as deferred** by dated amendment:
   the app ships GPU Jacobi-PCG and the CPU hierarchy is the validated
   deliverable. No wall-time or storage number is claimed.
@@ -34,7 +41,7 @@ short human history.
   on the Dirichlet face. Also fixed the coarse fixed-mask mapping for levels ≥ 2.
   Confirmed at 64³ (`maxFixed` 1.7e-6 → 0); the convergence ratio is unchanged,
   so this is a correctness fix, not a gate change.
-- Recorded a pre-existing limitation: the standalone V-cycle diverges at 64³
+- **Superseded 2026-12-06:** recorded a pre-existing limitation: the standalone V-cycle diverges at 64³
   (`ρ≈3.14`, random-RHS reproducible, 6 levels). The PCG-MG deliverable is
   unaffected (`G4.3`/`G4.4` pass), but no symmetric/PD preconditioner or
   mesh-independent standalone cycle is claimed.

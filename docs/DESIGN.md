@@ -57,6 +57,12 @@ it is needed, so precision work is a decision rather than a surprise.
 class share no nodes, so writes are conflict-free, the result is deterministic, and
 no atomics are needed. Class 0 stores, classes 1–7 accumulate.
 
+**D12a — Gather matvec replaced the parity scatter (2026-12-02).** The parity
+design needed ten dispatches and measured only ~12× at 32³. The shipped gather
+form - one dispatch writes per-element partials, a second reduces over an
+incident-element table - uses two dispatches, needs no colouring, and agrees
+with the CPU to `4.7e-9`. D12 above is kept as the original record.
+
 **D13 — Budget by buffer count, not bytes.** The first real probe (AMD RDNA-2,
 2026-12-01) reports 2 GiB per binding but only **8 storage buffers per shader stage
 and 4 bind groups**. A CG step wants `u`, `r`, `p`, `q`, `diag` in one stage, and a

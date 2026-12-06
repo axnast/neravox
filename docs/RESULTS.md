@@ -200,13 +200,29 @@ document.
 
 | Gate | Result | Evidence |
 |------|--------|----------|
-| G4.1 | **pass at 32³; 128³ not met** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, ρ = **0.1512** at 32³ (gate ≤ 0.20; 8 pre-floor samples). The 128³ leg completed on 2026-12-06 at `365e3a0` (7 levels): ρ = **0.6155** (16 samples), above the gate ≤ 0.25; the two factors are not within 25% either. The standalone V-cycle is not h-independent at 7 levels. The deliverable PCG-MG still passes G4.3 at 128³ and G4.4 at 64³. Raw record: [`bench/mg/2026-12-06T08-04-42Z-365e3a0.json`](../bench/mg/2026-12-06T08-04-42Z-365e3a0.json). |
-| G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4544** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50). Gate measured at 16³; 32³ confirmation **ρ = 0.2439** at n=32 (standalone re-measurement, 16-cycle variant, 2026-12-04; official `npm run mg:bench` re-run separate). Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
-| G4.3 | **pass** | PCG-MG iterations to a measured 1e-6 relative residual: **15** at 32³ and **16** at 128³ (contrast field, `coarseIters=0`, max 500) in one paired run on `365e3a0`, 2026-12-06; growth **1.0667** (gate ≤ 1.5×), large-N **16 ≤ 20**, both `converged: true`; final residuals **5.22e-7** / **4.69e-7**. Earlier 32³-only run: 15 iterations (was 41 before the G4.2 density-restriction fix). |
-| G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
+| G4.1 | **pass** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, after the 2026-12-06 spectral fix (`3428026`): ρ = **0.1534** at 32³ (gate ≤ 0.20; 8 pre-floor samples) and ρ = **0.1558** at 128³ (gate ≤ 0.25; 7 pre-floor samples, 7 levels) — the two factors are within 1.6%. The pre-fix record at `365e3a0` was 0.1512 / 0.6155 (128³ fail); the 64³ probe went 3.14 (divergent) → 0.155. |
+| G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4571** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50); 32³ confirmation **ρ = 0.2446**. (The registered historical value is 0.4544 from a 16-cycle scratch run; the official harness gave 0.4556 before the fix.) Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
+| G4.3 | **pass (earlier record); 128³ pair re-measuring** | After the fix, 32³ = **16** iterations (`pcgMgRes=9.49e-7`, converged). Earlier full record at `365e3a0`: **15** at 32³ and **16** at 128³ (contrast field, `coarseIters=0`, max 500), growth **1.0667** (gate ≤ 1.5×), large-N **16 ≤ 20**, both `converged: true`, final residuals **5.22e-7** / **4.69e-7**. The 128³ pair is being re-measured on the fixed tree. |
+| G4.4 | **pass (earlier record); re-measuring** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
 | G4.5 | **deferred** (amended 2026-12-06) | No GPU hierarchy built; the CPU hierarchy is the validated deliverable and the app ships GPU Jacobi-PCG. A WebGPU kernel set is future work, not a measured defect. |
 
-## G4.1 128³ measured; standalone V-cycle is not h-independent (2026-12-06)
+## G4.1 fixed: Chebyshev spectral estimate (2026-12-06)
+
+The standalone V-cycle was failing because of the smoother's eigenvalue estimate, not the cycle. `spectralRadius` ran 20 power iterations; power iteration approaches `λmax` from below and the underestimate grows with mesh size (64³: `2.73` vs `3.09` converged, 12% low). The Chebyshev nodes were built from that value, so the true top modes sat outside the interval, where `T₄` amplifies: the residual ratio was exactly 3.14 per cycle at 64³ and worse with more smoothing passes (V(3,3): 6.63). Damped Jacobi, which does not use the Chebyshev interval, converged at 0.47.
+
+The estimate now runs **60 steps with a 5% margin** (`3428026`). Re-measured:
+
+| Quantity | Before | After |
+|---|---:|---:|
+| G4.1 @ 32³ | 0.1512 | **0.1534** |
+| G4.1 @ 64³ (probe) | 3.1418 (diverges) | **0.155** |
+| G4.1 @ 128³ | 0.6155 | **0.1558** |
+| G4.2 @ 16³ / 32³ | 0.4556 / 0.2439 | 0.4571 / 0.2446 |
+| G4.3 @ 32³ | 15 | 16 |
+
+G4.1 is now **pass** at both registered grids and h-independent. The 5% margin costs setup time (the 128³ hierarchy setup went from 810 s to 2,957 s) but buys a converging cycle. No threshold changed. The 128³ G4.3 pair and G4.4 are being re-measured on the fixed tree; the sections below are the pre-fix record.
+
+## [pre-fix record] G4.1 128³ measured; standalone V-cycle was not h-independent (2026-12-06)
 
 The registered 128³ G4.1 leg now has a completed measurement on commit
 `365e3a0` (`npm run mg:bench -- --n 128`, about 7.5 h on the CPU reference). At
@@ -228,7 +244,7 @@ untracked files under `bench/`; the tracked tree was clean at `365e3a0`
 (`git status --porcelain -uno` empty). `mg-bench` now ignores untracked outputs
 when setting `dirty`.
 
-### 64³ standalone probe diverges (2026-12-06)
+### [pre-fix record] 64³ standalone probe diverged (2026-12-06)
 
 The standalone V-cycle was also probed at 64³ (6 levels), which is not a
 registered gate. It **diverges**: over 20 cycles the true residual grows from
@@ -574,7 +590,7 @@ npm run bench               # G6.2, regenerate docs/BENCHMARKS.md
 npm run bench:check         # G6.2, validate records
 npm run build               # G6.3
 npm run e2e                 # G6.3, headless app + no-post-load-request check
-npm test                    # 22 files, 86 tests
+npm test                    # 22 files, 86 tests at M6 close (24 files, 100 tests now)
 ```
 
 
