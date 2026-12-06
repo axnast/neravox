@@ -108,11 +108,14 @@ for i = 0,1,2,…:
 ```
 
 The recursive residual is a running subtraction and drifts. Every 25 iterations the
-true residual `b − K u` is recomputed and substituted, and **the reported residual
-is always the true one**. A solver that reports a residual it did not measure is
-the most common way to pass a convergence gate while being wrong. `converged`
-is recomputed from final `‖b−Kx‖/‖b‖ < tol`, not inherited from
-recursive-residual stopping. This is standard `M⁻¹`-on-residual PCG, not
+true residual `b − K u` is recomputed and substituted. **The returned
+`PcgResult.residual` and `converged` always come from a final true-residual
+measurement**; the `onIteration` callback, by contrast, receives the recursive
+residual on most iterations and the true residual only at the refresh interval,
+so intermediate callback values are estimates. A solver that reports a residual
+it did not measure is the most common way to pass a convergence gate while being
+wrong. `converged` is recomputed from final `‖b−Kx‖/‖b‖ < tol`, not inherited
+from recursive-residual stopping. This is standard `M⁻¹`-on-residual PCG, not
 `K M⁻¹` right-preconditioned PCG; `z=M⁻¹r`.
 
 ### Preconditioners
@@ -127,9 +130,9 @@ and at least `2`; incompatible odd/small grids are rejected explicitly rather
 than coarsened incorrectly. Use Jacobi-PCG otherwise. Let
 `P` be trilinear prolongation and `R` the transpose-scaled restriction
 `R = Pᵀ/8` (three dimensions; `P` has eight children per coarse node; `P = 8 Rᵀ`).
-`P` preserves constants on the fine grid (`P·1_c = 1_f`, `R·P·1_c = 1_c`), but
-**`R·P` is not generally `I`** for trilinear interpolation; `R·1_f` is not
-generally `1_c`. Scaled-adjoint identity: `⟨Pc,f⟩ = 8⟨c,Rf⟩`. Constant `1/8`
+`P` preserves constants on the fine grid (`P·1_c = 1_f`), but **`R·P` is not
+generally `I`** for trilinear interpolation; `R·1_f` is not generally `1_c` (so
+`R·P·1_c = R·1_f ≠ 1_c`). Scaled-adjoint identity: `⟨Pc,f⟩ = 8⟨c,Rf⟩`. Constant `1/8`
 scaling cancels in V-cycle. **Coarse operators are matrix-free Galerkin operators**
 `A_c = R A_f P` (equivalently `A_c = Pᵀ A_f P / 8`), applied as `P → A_f → R`; not rediscretised coarse
 hex meshes. The rediscretised coarse hex operator still exists only to provide
