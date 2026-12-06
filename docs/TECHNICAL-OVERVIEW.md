@@ -246,7 +246,7 @@ are registered before code. Amendments are dated and old text preserved.
 - `G1.4`: `c_final/c_init = 0.232`; gate `[0.10,0.50]`.
 - `G1.5`: `H=Hᵀ` to `1e-15`.
 - `G1.6`: byte-identical repeated runs.
-- **`G1.2` open:** reference paper prints no numeric compliance to match.
+- `G1.2`: pass — Octave 11.3.0 run of the pinned listing gives `233.7146` vs golden `233.714573` (`ft=2`, `1.2e-7`) and `216.8137` vs `216.813663` (`ft=1`); gate `2%`.
 - Chaos probe reverses global reductions; `r_200 = 1.039e-13`.
 - Example trajectory MBB `ft=2`: final compliance `233.714573`, `c/c_init=0.232`.
 
@@ -280,7 +280,7 @@ are registered before code. Amendments are dated and old text preserved.
 - `G4.2`: high-contrast `ρ=0.4544` at `16³`; gate `≤0.50`; `32³` `ρ=0.2439`.
 - `G4.3`: `32³` `5` uniform / `15` contrast iterations to `1e-6`; **`32³→128³` pair `15→16`, growth `1.0667`, both converged — pass**.
 - `G4.4`: MG-PCG vs Jacobi `64³`, solution rel `2.945e-7`; `15` vs `971` iterations.
-- **`G4.5` open:** no GPU hierarchy.
+- **`G4.5` deferred** (amended 2026-12-06): no GPU hierarchy; the app ships GPU Jacobi-PCG and the CPU hierarchy is the validated deliverable.
 - Recorded high-contrast limitation; density restriction order bug fixed; smoothed prolongation measured/rejected.
 - **Shipped app uses GPU Jacobi-PCG, not multigrid.**
 
@@ -376,10 +376,10 @@ All registered gates measured. Feature set:
 - **Physical print not tested.** `G6.5`; no printer/measurement hardware; need
   print, equal-mass baseline, known loads, deflection measurement per
   `PHYSICAL.md`.
-- **External compliance anchor gap.** `G1.2` no published numeric compliance.
+- **External compliance anchor closed.** `G1.2` passes against the pinned listing under GNU Octave 11.3.0 (`233.7146` vs `233.714573`, `1.2e-7`); the paper itself prints no numeric compliance.
 - **Second GPU not tested.** `G3.5`; only AMD RDNA-2 observed; no cross-vendor
   performance claim; software fallback marked not benchmarked.
-- **Multigrid gaps.** `G4.1` standalone V-cycle: `ρ=0.6155` at `128³` (gate `≤0.25`, not met) and **diverges at `64³` (`ρ≈3.14`)**, while the PCG-MG deliverable passes `G4.3` (`15→16` iterations, growth `1.0667`) and `G4.4`; `G4.5` no GPU hierarchy; high-contrast limitation documented; **app uses GPU Jacobi-PCG**.
+- **Multigrid gaps.** `G4.1` standalone V-cycle: `ρ=0.6155` at `128³` (gate `≤0.25`, not met) and **diverges at `64³` (`ρ≈3.14`)**, while the PCG-MG deliverable passes `G4.3` (`15→16` iterations, growth `1.0667`) and `G4.4`; `G4.5` deferred (no GPU hierarchy); high-contrast limitation documented; **app uses GPU Jacobi-PCG**.
 - **CPU fallback is smaller/slower.** `?nogpu` / no WebGPU; CPU max iterations
   capped; not a WebGPU performance number.
 - **No WebGPU in unsupported browser.** Chrome/Edge/Safari WebGPU requirements;

@@ -4,8 +4,8 @@
 (ρ = 0.1512); **G4.1 128³ measured ρ = 0.6155, not met** (gate ≤ 0.25). G4.2
 **pass (amended)** at 16³ (ρ = 0.4544; 32³ confirmation **ρ = 0.2439**). G4.3
 **pass**: 15 → 16 iterations at 32³ → 128³, growth 1.0667 (gate ≤ 1.5×). G4.4
-pass. G4.5 open (no GPU hierarchy). The deliverable PCG-MG meets its 128³ gate;
-the standalone V-cycle does not.
+pass. G4.5 deferred (no GPU hierarchy; amended 2026-12-06). The deliverable PCG-MG
+meets its 128³ gate; the standalone V-cycle does not.
 
 M2 measured Jacobi-PCG iteration growth (234 → 422 in ten design iterations at
 32×16×16); M3 measured the f32 stagnation floor (~8e-6). This milestone exists
@@ -181,3 +181,10 @@ publish the negative result. Do not keep tuning indefinitely.
   boundary-fixed tree; the coarse-fixed-boundary fix is a correctness fix and
   does not change the ratio. The PCG-MG deliverable is unaffected. No thresholds
   changed.
+- **2026-12-06 — G4.5 deferred, out of scope.** No GPU hierarchy was built; the
+  CPU hierarchy in `src/solver` is the validated deliverable and the shipped app
+  runs GPU Jacobi-PCG, not multigrid. A WebGPU prolong/restrict/smooth/coarse
+  kernel set is a new solver project, not a defect in the measured result. The
+  registered gate text above is retained; G4.5 is recorded as **deferred**
+  rather than open, and no wall-time or storage number is claimed. No other
+  threshold changed.

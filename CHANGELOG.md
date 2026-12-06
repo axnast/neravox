@@ -10,6 +10,19 @@ short human history.
 
 ### Changed
 
+- Recorded **G4.5 (GPU multigrid hierarchy) as deferred** by dated amendment:
+  the app ships GPU Jacobi-PCG and the CPU hierarchy is the validated
+  deliverable. No wall-time or storage number is claimed.
+- Added a slicer-independent manufacturability pre-check for the held-out STLs
+  (`npm run mesh:manufacture`, `src/export/manufacturability.ts`): shells,
+  genus, bounds, shortest triangle altitude and 45° overhang area per build axis.
+  Reported in `docs/PHYSICAL.md`; it does not change G6.5's "not tested" status.
+- Closed **G1.2**: the hash-verified pinned listing, run unmodified under GNU
+  Octave 11.3.0, reproduces the golden trajectory to `2.2e-7` at every printed
+  iteration - final MBB compliance `233.7146` vs `233.714573` (`ft=2`) and
+  `216.8137` vs `216.813663` (`ft=1`), far inside the 2% gate. Octave
+  transcripts are committed under `reference/octave/`; the listing itself is
+  not committed.
 - Completed the paired 32³/128³ multigrid gate run on `365e3a0`. **G4.3 passes**
   (15→16 PCG-MG iterations, growth 1.0667, both converged to ~5e-7) and **G4.4
   passes** (15 vs 971 iterations, `solRel=2.945e-7`). **G4.1 passes at 32³**

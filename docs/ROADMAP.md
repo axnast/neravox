@@ -7,10 +7,10 @@ code exists.
 | # | Milestone | Done when | State |
 |---|-----------|-----------|-------|
 | 0 | Scaffold + device probe | CI green, probe reports adapter and limits, Pages deploy live | **done** |
-| 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** except G1.2 (no published compliance) |
+| 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** — G1.2 closed 2026-12-06 (Octave) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done except G4.1 at 128³ and G4.5**; G4.1 passes at 32³ (ρ = 0.1512) but 128³ measures ρ = 0.6155 (gate ≤ 0.25, not met); G4.2/G4.3/G4.4 pass, including the 32³→128³ G4.3 pair (15→16 iters, growth 1.0667); G4.5 has no GPU hierarchy |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **done except G4.1 at 128³**; G4.1 passes at 32³ (ρ = 0.1512) but 128³ measures ρ = 0.6155 (gate ≤ 0.25, not met); G4.2/G4.3/G4.4 pass, including the 32³→128³ G4.3 pair (15→16 iters, growth 1.0667); G4.5 deferred (no GPU hierarchy, amended 2026-12-06) |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; artifacts delivered) |
 

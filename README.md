@@ -17,10 +17,9 @@ no server, nothing uploaded.
 > the GPU and downloads a watertight STL. The four registered held-out problems
 > (bridge, L-bracket, torsion block, mounting plate) were evaluated once with the
 > shipped pipeline and no tuning: all watertight, volume error ≤ 7.8e-7, grayness
-> ≤ 0.49%. Open: M1's published compliance (the paper prints none), M3's
-> second-GPU check, G4.1's 128³ standalone scaling (measured, not met) and G4.5's
-> GPU hierarchy, and the optional physical print (G6.5) — protocol and STLs are
-> in [docs/PHYSICAL.md](docs/PHYSICAL.md).
+> ≤ 0.49%. Open: M3's second-GPU check, G4.1's 128³ standalone scaling (measured,
+> not met) and G4.5's GPU hierarchy, and the optional physical print (G6.5) —
+> protocol and STLs are in [docs/PHYSICAL.md](docs/PHYSICAL.md).
 > See [docs/TECHNICAL-OVERVIEW.md](docs/TECHNICAL-OVERVIEW.md),
 > [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/gates](docs/gates).
@@ -105,10 +104,10 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 | # | Milestone | State |
 |---|-----------|-------|
 | 0 | Scaffold, device probe, CI, Pages | **done** — [live](https://axnast.github.io/neravox/) |
-| 1 | 2D CPU reference SIMP, matched to a literal port | **done** except G1.2 (no published compliance) |
+| 1 | 2D CPU reference SIMP, matched to a literal port | **done** — G1.2 closed 2026-12-06 against the pinned listing under Octave |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid, 1M elements | **pass at the dev grid; G4.1 128³ not met** — G4.1 `ρ=0.1512 @32³` but `ρ=0.6155 @128³` (gate ≤ 0.25); G4.2 `ρ=0.4544 @16³, 0.2439 @32³` (gate ≤ 0.50); G4.3 pair `15→16` iters, growth `1.0667` (pass); G4.4 `solRel=2.945e-7` (pass); G4.5 open |
+| 4 | Geometric multigrid, 1M elements | **pass at the dev grid; G4.1 128³ not met** — G4.1 `ρ=0.1512 @32³` but `ρ=0.6155 @128³` (gate ≤ 0.25); G4.2 `ρ=0.4544 @16³, 0.2439 @32³` (gate ≤ 0.50); G4.3 pair `15→16` iters, growth `1.0667` (pass); G4.4 `solRel=2.945e-7` (pass); G4.5 deferred |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | **closed** — G5.1–G5.6 all measured; G5.1/G5.5/G5.6 with dated amendments |
 | 6 | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; STLs + protocol delivered) |
 

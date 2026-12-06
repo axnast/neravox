@@ -60,21 +60,30 @@ accumulation and bisection volume sum. Run forward and reverse, compute
 `r₂₀₀ > 1e-6`, trajectory gating is not defensible and T3/T4 are replaced by
 "compliance within 1e-4 and design L1 distance < 1e-3", with a dated amendment.
 
-### G1.2 — external agreement — **NOT SOURCED**
+### G1.2 — external agreement — **PASS (2026-12-06)**
 
 Final MBB compliance within **2%** of the value obtained by running the pinned `.m`
 file under Octave, or of a published value with page and table reference.
 
-**Result: no external value exists in the paper.** Tables 1–3 of Andreassen et al.
-report *computation time per iteration*, not compliance; the designs are figures
-without numeric objectives. An Octave install was attempted and cancelled, so no
-transcript of the original `.m` file was produced.
+**Result: closed against the pinned listing under GNU Octave.** The paper itself
+publishes no compliance value (Tables 1–3 of Andreassen et al. report *computation
+time per iteration*, and the designs are figures without numeric objectives), but
+the gate's first alternative is available. On 2026-12-06 the listing was fetched
+from the pinned URL, its SHA-256 verified against the manifest
+(`aacfc6b9…64f0`, 4,948 bytes), and the unmodified `.m` was run under **GNU Octave
+11.3.0** with the golden parameters:
 
-This gate is recorded as unsourced rather than renamed into a pass. What we do
-have is the independent Python port (L1) agreeing with L2 to ~1e-11, which is
-stronger than 2% but is not external. Closing this needs one of: an Octave run of
-the pinned listing, a different published table, or an explicit decision to drop
-the gate with a dated amendment.
+| Problem | Octave final compliance | L1 golden (SciPy port) | Relative difference | Gate |
+|---|---|---|---|---|
+| MBB `ft=2` (60×20, V*=0.5, p=3, rmin=2.4) | **233.7146** | 233.714573 | **1.2e-7** | ≤ 2% |
+| MBB `ft=1` (same, sensitivity filter) | **216.8137** | 216.813663 | **1.7e-7** | ≤ 2% |
+
+The worst per-iteration deviation over the full trajectories is `2.1e-7`
+(`ft=2`, 144 iterations) and `2.2e-7` (`ft=1`, 106 iterations) — i.e. the two
+implementations agree at the listing's 4-decimal print precision. L2 agrees with
+L1 per G1.1, so L2 vs Octave is the same order. Transcripts:
+`reference/octave/mbb-ft2.log`, `reference/octave/mbb-ft1.log`; the listing is not
+committed (authors reserve all rights, see `reference/NOTICE`).
 
 ### G1.3 — volume constraint
 
@@ -149,3 +158,9 @@ listing. The original text is retained so the reason is auditable.
    implementations can actually agree.
 8. **G1.2**, recorded 2026-12-01: no published compliance value exists in the
    paper, and no Octave transcript was obtained. Left open rather than redefined.
+9. **G1.2**, measured 2026-12-06: **closed by the Octave run of the pinned
+   listing** (GNU Octave 11.3.0; SHA-256 verified). Final MBB compliance
+   `233.7146` (`ft=2`) vs the L1 golden `233.714573` → `1.2e-7` relative, and
+   `216.8137` (`ft=1`) vs `216.813663` → `1.7e-7`, both far inside the
+   registered 2%. No threshold changed; the gate's own "value obtained by
+   running the pinned `.m` file under Octave" alternative was used.

@@ -72,7 +72,7 @@ never has to be split.
   stiffness. G4.2 passed 2026-12-04 after corrected density restriction order;
   Chebyshev-4 + optional `coarseIters=40` are shipped. Smoothed prolongation was
   measured and rejected for full V-cycles. Remaining open items are 128³ scaling
-  (G4.3) and GPU hierarchy (G4.5).
+  (G4.3) and the GPU hierarchy (G4.5, deferred 2026-12-06).
 - **Headless WebGPU in CI.** One day at milestone 3 to try Chrome + SwiftShader under
   Playwright. If it works, the parity tests gate every PR; if not, they run locally
   and the device report goes into the record.

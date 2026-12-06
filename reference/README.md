@@ -9,6 +9,8 @@ shipped application and is not covered by the project license — see [`NOTICE`]
   the paper reference, and the exact parameters of every golden problem.
 - `simp88.py` — a faithful Python implementation of the published algorithm using
   SciPy's sparse solve. This is layer **L1** in the gate document.
+- `octave/` — transcripts of the unmodified pinned listing under GNU Octave,
+  the external anchor for G1.2 (see `octave/README.md`).
 
 ## Regenerating goldens
 

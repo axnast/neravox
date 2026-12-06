@@ -24,6 +24,7 @@
     "solve:2d": "node --experimental-strip-types --no-warnings src/labs/twoD/cli.ts",
     "solve:3d": "node --experimental-strip-types --no-warnings src/labs/threeD/cli.ts",
     "verify:m2": "node --experimental-strip-types --no-warnings scripts/mesh-check.mjs",
+    "mesh:manufacture": "node --experimental-strip-types --no-warnings scripts/mesh-manufacture.mjs",
     "mg:bench": "node --experimental-strip-types --no-warnings scripts/mg-bench.mjs",
     "m5:bench": "node --experimental-strip-types --no-warnings scripts/m5-bench.mjs",
     "m6:heldout": "node --experimental-strip-types --no-warnings scripts/m6-heldout.mjs",

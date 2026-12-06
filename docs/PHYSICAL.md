@@ -13,6 +13,35 @@ result, not a skipped gate.
 **L-bracket** (`bench/stl/l-bracket.stl`), the only held-out problem whose real
 loading case — clamped long arm, tip load on the short arm — is easy to fixture.
 
+## Manufacturability pre-check (software only, 2026-12-06)
+
+`npm run mesh:manufacture` re-parses the committed STLs and reports the
+properties a slicer reacts to. It is slicer-independent and does **not** change
+the G6.5 status: no part has been printed or loaded.
+
+| Model | Triangles | Shells | Genus | Bounding box (mm) | Min altitude (mm) | Overhang @ +z | Best axis |
+|---|---:|---:|---:|---|---:|---:|---|
+| bridge | 11664 | 1 | 0 | 32 x 16 x 8 | 0.01 | 31.36% | -y (5.94%) |
+| l-bracket | 26720 | 1 | 1 | 32 x 21 x 16 | 0.15 | 23.43% | -x (6.81%) |
+| mounting-plate | 16896 | 1 | 0 | 32 x 32 x 8 | 0.24 | 26.74% | -x (9.07%) |
+| torsion-block | 31472 | 1 | 2 | 32 x 16 x 16 | 0.11 | 22.05% | +x (5.82%) |
+
+Reading it:
+
+- **One shell each** — no loose islands; every part is a single watertight body
+  (consistent with G5.5/G6.2).
+- **Genus 0/1/2** for bridge, L-bracket, mounting plate, torsion block: the
+  handles are real through-holes, not topology errors.
+- **Overhang** is the triangle area whose outward normal is within 45° of
+  straight down. It is a geometric proxy, not support generation: the slicer
+  applies its own bridging and support rules. `+z` is one axis, not the
+  protocol's print orientation (long arm on the bed, short arm vertical), so the
+  per-axis table is a sensitivity diagnostic and the best axis is a lower bound.
+- **Min altitude** is the shortest triangle altitude, i.e. a discretization
+  bound of the marching-tetrahedra output, **not** a feature size. The bridge's
+  `0.01 mm` sliver says the mesh has thin triangles there, not that the part is
+  0.01 mm thick.
+
 ## Print
 
 - Material: PLA, 0.2 mm layers, 4 perimeters, 50% gyroid infill.

@@ -62,10 +62,30 @@
     }
   },
   "externalValue": {
-    "status": "unavailable",
+    "status": "measured",
     "searched": "Andreassen et al. (2011), Tables 1-3 (PDF pages 12-14)",
     "finding": "The paper's tables report computation time per iteration, not compliance. Designs are figures without numeric objectives.",
-    "alsoTried": "winget install GNU.Octave - cancelled during installation; no .m transcript produced",
-    "consequence": "Gate G1.2 is recorded as an unsourced gap in docs/gates/milestone-1.md."
+    "octave": {
+      "date": "2026-12-06",
+      "version": "GNU Octave 11.3.0 (x86_64-w64-mingw32)",
+      "listingSha256": "aacfc6b9df229a5eac98b081ba1233c7a8a15f102b20a925d01732aba02564f0",
+      "listingBytes": 4948,
+      "finalCompliance": {
+        "mbb-ft2": 233.7146,
+        "mbb-ft1": 216.8137
+      },
+      "goldenCompliance": {
+        "mbb-ft2": 233.71457280796437,
+        "mbb-ft1": 216.8136629624655
+      },
+      "maxRelativeDeviation": {
+        "mbb-ft2": 2.122e-7,
+        "mbb-ft1": 2.245e-7
+      },
+      "gatePercent": 2,
+      "verdict": "pass",
+      "transcripts": ["reference/octave/mbb-ft2.log", "reference/octave/mbb-ft1.log"]
+    },
+    "consequence": "Gate G1.2 passes against the Octave value of the pinned listing; see docs/gates/milestone-1.md."
   }
 }

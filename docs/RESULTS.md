@@ -23,7 +23,7 @@ same algorithm and agree to the tolerances below.
 | G1.1 T2 | pass | max 9.60e-12 (MBB ft=2); gate 1e-10 |
 | G1.1 T3 | pass | max 1.62e-11 (MBB ft=2); gate 1e-9 |
 | G1.1 T4 | pass | 100% of elements on the same side of 0.5; `max|x−x_ref| < 1e-9` |
-| G1.2 | **unsourced** | Paper tables contain computation times, not compliance; Octave install cancelled. Recorded as a gap, not a pass. |
+| G1.2 | pass | GNU Octave 11.3.0 run of the pinned listing (SHA-256 verified): final MBB compliance `233.7146` (`ft=2`) / `216.8137` (`ft=1`) vs golden `233.714573` / `216.813663` → `1.2e-7` / `1.7e-7` relative; gate 2%. Transcripts in `reference/octave/`. |
 | G1.3 | pass | `|V/V* − 1| = 8e-6` at convergence; gate 1e-3 |
 | G1.4 | pass | `c_final/c_init = 0.232` for MBB ft=2; gate [0.10, 0.50] |
 | G1.5 | pass | `H = Hᵀ` to 1e-15 (unit test); assembled K symmetric to 0 in the band store |
@@ -59,12 +59,14 @@ The gate exercise caught three real errors while building the port:
 3. **Node ESM imports.** The CLI needs explicit `.ts` extensions and cannot use
    TypeScript parameter properties. `src/sim/filter.ts` was adjusted accordingly.
 
-## Open item
+## External anchor (G1.2) — closed 2026-12-06
 
-G1.2 needs an external value. The paper's Tables 1–3 give computation times;
-no compliance value is published numerically. An Octave run of the pinned
-`top88.m` would close it in a few minutes. Until then the milestone is reported
-as "done except G1.2" everywhere.
+The paper publishes no numeric compliance (Tables 1–3 are computation times), so
+G1.2 was closed against its other registered alternative: the pinned listing run
+under GNU Octave 11.3.0. The SHA-256 was verified before the run, and the
+unmodified `top88(60,20,0.5,3,2.4,ft)` reproduced the L1 trajectory to within
+`2.2e-7` at every printed iteration: final compliance `233.7146` vs `233.714573`
+(`ft=2`) and `216.8137` vs `216.813663` (`ft=1`). Transcripts: `reference/octave/`.
 
 ## Commands
 
@@ -202,7 +204,7 @@ document.
 | G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4544** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50). Gate measured at 16³; 32³ confirmation **ρ = 0.2439** at n=32 (standalone re-measurement, 16-cycle variant, 2026-12-04; official `npm run mg:bench` re-run separate). Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
 | G4.3 | **pass** | PCG-MG iterations to a measured 1e-6 relative residual: **15** at 32³ and **16** at 128³ (contrast field, `coarseIters=0`, max 500) in one paired run on `365e3a0`, 2026-12-06; growth **1.0667** (gate ≤ 1.5×), large-N **16 ≤ 20**, both `converged: true`; final residuals **5.22e-7** / **4.69e-7**. Earlier 32³-only run: 15 iterations (was 41 before the G4.2 density-restriction fix). |
 | G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
-| G4.5 | **open** | No GPU hierarchy built yet; CPU-only validation so far. |
+| G4.5 | **deferred** (amended 2026-12-06) | No GPU hierarchy built; the CPU hierarchy is the validated deliverable and the app ships GPU Jacobi-PCG. A WebGPU kernel set is future work, not a measured defect. |
 
 ## G4.1 128³ measured; standalone V-cycle is not h-independent (2026-12-06)
 
