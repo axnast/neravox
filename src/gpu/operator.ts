@@ -1,23 +1,8 @@
 /** WebGPU matrix-free operator. Layout and masking match the CPU operator. */
 
-import { elementIndex, type Grid } from "../core/grid.ts";
 import type { Mesh3D } from "../core/mesh.ts";
 import { createStorage, createUniform, readF32 } from "./buffers.ts";
 import { createApplyPipelines, type ApplyPipelines } from "./pipelines/kapply.ts";
-
-/** Elements grouped by (i&1, j&1, k&1): no two in a group share a node. */
-export function parityColors(g: Grid): Uint32Array[] {
-  const lists: number[][] = Array.from({ length: 8 }, () => []);
-  for (let k = 0; k < g.nz; k++) {
-    for (let j = 0; j < g.ny; j++) {
-      for (let i = 0; i < g.nx; i++) {
-        const color = (i & 1) | ((j & 1) << 1) | ((k & 1) << 2);
-        lists[color]!.push(elementIndex(g, i, j, k));
-      }
-    }
-  }
-  return lists.map((list) => Uint32Array.from(list));
-}
 
 export class GpuOperator {
   readonly nDof: number;
@@ -37,15 +22,9 @@ export class GpuOperator {
   private readonly computeParamBuffer: GPUBuffer;
   private readonly reduceParamBuffer: GPUBuffer;
   private readonly pipelines: ApplyPipelines;
-  private readonly colors: Uint32Array[];
-  private readonly colorBuffers: GPUBuffer[];
-  private readonly paramBuffers: GPUBuffer[];
   private readonly edofBuffer: GPUBuffer;
-  private applyGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup[]>>();
-  private zeroGroups = new Map<GPUBuffer, GPUBindGroup>();
-  private maskGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup>>();
-  private computeGroups = new Map<GPUBuffer, GPUBindGroup>();
-  private reduceGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup>>();
+  private readonly computeGroups = new Map<GPUBuffer, GPUBindGroup>();
+  private readonly reduceGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup>>();
 
   constructor(
     device: GPUDevice,
@@ -59,11 +38,6 @@ export class GpuOperator {
     this.nDof = mesh.nDof;
     this.nElem = mesh.nElem;
     this.pipelines = createApplyPipelines(device);
-    this.colors = parityColors(mesh);
-    this.colorBuffers = this.colors.map((list, i) => createStorage(device, list, `color/${i}`));
-    this.paramBuffers = this.colors.map((list, i) =>
-      createUniform(device, Uint32Array.from([list.length, 0, 0, 0]), `params/${i}`),
-    );
     this.edofBuffer = createStorage(device, Uint32Array.from(mesh.edof), "edof");
     this.keBuffer = createStorage(device, Float32Array.from(ke), "ke");
     this.factorsBuffer = createStorage(device, new Float32Array(mesh.nElem).fill(1), "factors");
@@ -132,33 +106,6 @@ export class GpuOperator {
       0,
       diag as unknown as GPUAllowSharedBufferSource,
     );
-  }
-
-  private applyGroupsFor(u: GPUBuffer, y: GPUBuffer): GPUBindGroup[] {
-    let inner = this.applyGroups.get(u);
-    if (!inner) {
-      inner = new Map();
-      this.applyGroups.set(u, inner);
-    }
-    let groups = inner.get(y);
-    if (!groups) {
-      groups = this.colors.map((_, i) =>
-        this.device.createBindGroup({
-          layout: this.pipelines.apply.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: this.paramBuffers[i]! } },
-            { binding: 1, resource: { buffer: this.colorBuffers[i]! } },
-            { binding: 2, resource: { buffer: this.edofBuffer } },
-            { binding: 3, resource: { buffer: this.factorsBuffer } },
-            { binding: 4, resource: { buffer: u } },
-            { binding: 5, resource: { buffer: y } },
-            { binding: 6, resource: { buffer: this.keBuffer } },
-          ],
-        }),
-      );
-      inner.set(y, groups);
-    }
-    return groups;
   }
 
   /** Encode `y = K u` into an existing encoder, without any host round-trip. */

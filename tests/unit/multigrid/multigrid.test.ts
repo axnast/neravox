@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cantilever3D } from "../../../src/fem/problems/cantilever.ts";
-import { MultigridHierarchy } from "../../../src/solver/multigrid/hierarchy.ts";
+import { MultigridHierarchy, spectralRadius } from "../../../src/solver/multigrid/hierarchy.ts";
 import { GalerkinOperator } from "../../../src/solver/multigrid/galerkin.ts";
 import { buildTransfer } from "../../../src/solver/multigrid/transfers.ts";
 import { buildMesh } from "../../../src/core/mesh.ts";
@@ -214,4 +214,35 @@ describe("multigrid V-cycle (G4.1)", () => {
     const coarseNode = nodeIndex(mg.levels[2]!.mesh, 1, 1, 1);
     for (let c = 0; c < 3; c++) expect(mg.levels[2]!.fixed[3 * coarseNode + c]).toBe(1);
   });
+
+  it("spectral estimate is an upper bound on the true largest eigenvalue", () => {
+    // Regression for the 64³ divergence: the Chebyshev interval must cover
+    // λmax(D⁻¹A). Power iteration approaches it from below, so the 5% margin is
+    // what makes the estimate safe; without it this test's lower bound fails.
+    const p = cantilever3D(16, 16, 16);
+    const mg = uniform(p);
+    const level = mg.levels[0]!;
+    const estimate = spectralRadius(level.op, level.diag);
+
+    const n = level.op.nDof;
+    const v = new Float64Array(n);
+    for (let i = 0; i < n; i++) v[i] = Math.sin(i * 0.37) + 0.3 * Math.cos(i * 0.11);
+    const t = new Float64Array(n);
+    const w = new Float64Array(n);
+    let reference = 1;
+    for (let k = 0; k < 100; k++) {
+      level.op.apply(v, t);
+      let s = 0;
+      for (let i = 0; i < n; i++) {
+        w[i] = t[i]! / level.diag[i]!;
+        s += w[i]! * w[i]!;
+      }
+      const norm = Math.sqrt(s);
+      for (let i = 0; i < n; i++) v[i] = w[i]! / norm;
+      reference = norm;
+    }
+
+    expect(estimate).toBeGreaterThanOrEqual(reference);
+    expect(estimate).toBeLessThanOrEqual(reference * 1.1);
+  }, 60_000);
 });

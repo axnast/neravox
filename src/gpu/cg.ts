@@ -15,6 +15,11 @@ export interface GpuPcgOptions {
 
 export interface GpuPcgResult {
   x: Float32Array;
+  /**
+   * Iterations executed, rounded up to the chunk boundary: the host can only
+   * check convergence once per chunk, so this is an upper bound on the
+   * iterations actually needed.
+   */
   iterations: number;
   residual: number;
   converged: boolean;

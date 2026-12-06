@@ -76,6 +76,10 @@ describe("held-out problem construction", () => {
     expect(sumLoad(p.loads, 0)).toBe(0);
   });
 
+  it("rejects an odd torsion grid instead of breaking the torque split", () => {
+    expect(() => torsionBlock3D(16, 8, 9)).toThrow(/even nz/);
+  });
+
   it("mounting plate clamps four disjoint corner patches and loads the centre", () => {
     const p = mountingPlate3D();
     expect(countFixed(p.fixed)).toBe(4 * 9 * 3);

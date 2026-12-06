@@ -14,6 +14,12 @@ import { nodeIndex } from "../../core/grid.ts";
 import type { Problem3D } from "./cantilever.ts";
 
 export function torsionBlock3D(nx = 32, ny = 16, nz = 16, volfrac = 0.3, h = 1): Problem3D {
+  // zc = nz/2 must be a node row so the lower and upper halves have the same
+  // number of nodes: otherwise the net y-force is not zero and the torque is
+  // not exactly 1.
+  if (nz % 2 !== 0) {
+    throw new Error(`torsionBlock3D needs an even nz (a mid row of nodes), got ${nz}`);
+  }
   const grid = { nx, ny, nz };
   const mesh = buildMesh(grid);
   const fixed = new Uint8Array(mesh.nDof);

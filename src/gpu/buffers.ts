@@ -48,7 +48,10 @@ export function createReadback(device: GPUDevice, size: number, label: string): 
   });
 }
 
-const readbackPool = new WeakMap<GPUDevice, Map<number, GPUBuffer>>();
+const readbackPool = new WeakMap<
+  GPUDevice,
+  Map<number, { buffer: GPUBuffer; queue: Promise<void> }>
+>();
 
 export async function readF32(
   device: GPUDevice,
@@ -61,16 +64,29 @@ export async function readF32(
     bySize = new Map();
     readbackPool.set(device, bySize);
   }
-  let readback = bySize.get(bytes);
-  if (!readback) {
-    readback = createReadback(device, bytes, "readback");
-    bySize.set(bytes, readback);
+  let entry = bySize.get(bytes);
+  if (!entry) {
+    entry = { buffer: createReadback(device, bytes, "readback"), queue: Promise.resolve() };
+    bySize.set(bytes, entry);
   }
-  const encoder = device.createCommandEncoder();
-  encoder.copyBufferToBuffer(buffer, 0, readback, 0, count * 4);
-  device.queue.submit([encoder.finish()]);
-  await readback.mapAsync(GPUMapMode.READ);
-  const result = new Float32Array(readback.getMappedRange().slice(0));
-  readback.unmap();
-  return result;
+  // One readback buffer per size is pooled; concurrent reads of the same size
+  // wait for each other instead of mapping the buffer twice.
+  const previous = entry.queue;
+  let release!: () => void;
+  entry.queue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previous;
+  try {
+    const readback = entry.buffer;
+    const encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(buffer, 0, readback, 0, count * 4);
+    device.queue.submit([encoder.finish()]);
+    await readback.mapAsync(GPUMapMode.READ);
+    const result = new Float32Array(readback.getMappedRange().slice(0));
+    readback.unmap();
+    return result;
+  } finally {
+    release();
+  }
 }

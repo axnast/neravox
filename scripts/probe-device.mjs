@@ -71,7 +71,8 @@ function serveDist() {
     const url = new URL(req.url ?? "/", "http://localhost");
     const rel = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     const file = path.join(DIST, decodeURIComponent(rel));
-    if (!file.startsWith(DIST) || !existsSync(file)) {
+    const inside = path.relative(DIST, file);
+    if (!inside || inside.startsWith("..") || path.isAbsolute(inside) || !existsSync(file)) {
       res.writeHead(404).end("not found");
       return;
     }

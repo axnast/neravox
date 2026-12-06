@@ -309,8 +309,10 @@ export class MultigridHierarchy implements Preconditioner {
  * 64³ V-cycle diverged at 3.14 per cycle with the 20-step value. 60 steps plus a
  * 5% margin keeps the estimate above the true eigenvalue; the measured 64³ ratio
  * drops to 0.155, and 32³ stays at 0.153 (was 0.151).
+ *
+ * Exported for the unit test that guards the margin.
  */
-function spectralRadius(op: Operator, diag: Float64Array): number {
+export function spectralRadius(op: Operator, diag: Float64Array): number {
   const POWER_ITERATIONS = 60;
   const SPECTRAL_MARGIN = 1.05;
   const n = op.nDof;
