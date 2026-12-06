@@ -8,6 +8,7 @@
  *   node --experimental-strip-types scripts/mg-bench.mjs            # G4.1/G4.2/G4.3/G4.4
  *   node --experimental-strip-types scripts/mg-bench.mjs --quick    # skip the 128^3 runs
  *   node --experimental-strip-types scripts/mg-bench.mjs --n 64     # override the large grid
+ *   node --experimental-strip-types scripts/mg-bench.mjs --only=G4.3,G4.4  # selected gates
  *
  * The convergence factor rho is ‖r_{k+1}‖/‖r_k‖ averaged over iterations 5..20
  * of MG used as a standalone solver, skipping samples at the 1e-12 residual
@@ -23,7 +24,30 @@ import { pcg } from "../src/solver/cg.ts";
 
 const args = process.argv.slice(2);
 const QUICK = args.includes("--quick");
-const N = Number(args[args.indexOf("--n") + 1] ?? 128);
+const nAt = args.indexOf("--n");
+const N = nAt >= 0 ? Number(args[nAt + 1]) : 128;
+if (!Number.isFinite(N) || N < 2) {
+  console.error(`mg-bench: --n needs a grid size >= 2, got ${args[nAt + 1]}`);
+  process.exit(1);
+}
+const onlyArg = args.find((a) => a.startsWith("--only="));
+const ONLY = onlyArg
+  ? new Set(
+      onlyArg
+        .slice("--only=".length)
+        .split(",")
+        .map((s) => s.trim().toUpperCase()),
+    )
+  : null;
+const GATES = ["G4.1", "G4.2", "G4.3", "G4.4"];
+for (const gate of ONLY ?? []) {
+  if (!GATES.includes(gate)) {
+    console.error(`mg-bench: unknown gate ${gate}; use ${GATES.join(", ")}`);
+    process.exit(1);
+  }
+}
+/** Gate selector: no argument runs everything; `--only` runs the listed gates. */
+const wants = (gate) => !ONLY || ONLY.has(gate);
 const GOLDEN = JSON.parse(
   readFileSync(new URL("../tests/golden/cantilever-3d.json", import.meta.url), "utf8"),
 );
@@ -93,7 +117,7 @@ function emit(record) {
 }
 
 // G4.1: uniform density, V-cycle convergence factor.
-for (const n of QUICK ? [32] : [32, N]) {
+for (const n of wants("G4.1") ? (QUICK ? [32] : [32, N]) : []) {
   const p = cantilever3D(n, n, n);
   const setupT0 = Date.now();
   const mg = makeHierarchy(p, new Float64Array(p.mesh.nElem).fill(1));
@@ -144,7 +168,7 @@ for (const n of QUICK ? [32] : [32, N]) {
 // two-grid method with a near-exact coarse correction. Without this, the
 // multilevel factor is ~0.80 and the coarse V-cycle stagnation of the old
 // density-restriction order dominates.
-for (const n of QUICK ? [16] : [16, 32]) {
+for (const n of wants("G4.2") ? (QUICK ? [16] : [16, 32]) : []) {
   const p = cantilever3D(n, n, n, 0.3);
   const mg = makeHierarchy(p, mapDensity(n, n, n), { coarseIters: 40 });
   const { rho, samples } = convergenceFactor(mg, p);
@@ -156,7 +180,11 @@ for (const n of QUICK ? [16] : [16, 32]) {
 // one run on one commit with identical problem/settings; growth = large/base.
 {
   const baselineN = 32;
-  const g43Ns = QUICK ? [baselineN] : Array.from(new Set([baselineN, N])).sort((a, b) => a - b);
+  const g43Ns = !wants("G4.3")
+    ? []
+    : QUICK
+      ? [baselineN]
+      : Array.from(new Set([baselineN, N])).sort((a, b) => a - b);
   const g43Records = [];
 
   function measureG43(n) {
@@ -220,7 +248,7 @@ for (const n of QUICK ? [16] : [16, 32]) {
 }
 
 // G4.4: MG-PCG vs Jacobi-PCG accuracy at 64^3 (contrast field).
-{
+if (wants("G4.4")) {
   const n = QUICK ? 16 : 64;
   const p = cantilever3D(n, n, n, 0.3);
   const rho = mapDensity(n, n, n);
