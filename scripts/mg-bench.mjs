@@ -9,6 +9,7 @@
  *   node --experimental-strip-types scripts/mg-bench.mjs --quick    # skip the 128^3 runs
  *   node --experimental-strip-types scripts/mg-bench.mjs --n 64     # override the large grid
  *   node --experimental-strip-types scripts/mg-bench.mjs --only=G4.3,G4.4  # selected gates
+ *   node --experimental-strip-types scripts/mg-bench.mjs --only=G4.3 --verbose  # live PCG lines
  *
  * The convergence factor rho is ‖r_{k+1}‖/‖r_k‖ averaged over iterations 5..20
  * of MG used as a standalone solver, skipping samples at the 1e-12 residual
@@ -31,6 +32,7 @@ if (!Number.isFinite(N) || N < 2) {
   process.exit(1);
 }
 const onlyArg = args.find((a) => a.startsWith("--only="));
+const VERBOSE = args.includes("--verbose");
 const ONLY = onlyArg
   ? new Set(
       onlyArg
@@ -189,8 +191,17 @@ for (const n of wants("G4.2") ? (QUICK ? [16] : [16, 32]) : []) {
 
   function measureG43(n) {
     const p = cantilever3D(n, n, n, 0.3);
+    if (VERBOSE) console.log(`# G4.3 n=${n}: building hierarchy`);
     const mg = makeHierarchy(p, mapDensity(n, n, n)); // default coarseIters=0
-    const solve = pcg(mg.levels[0].op, p.loads, mg, { tolerance: 1e-6, maxIterations: 500 });
+    if (VERBOSE) console.log(`# G4.3 n=${n}: solving with PCG-MG`);
+    const solve = pcg(mg.levels[0].op, p.loads, mg, {
+      tolerance: 1e-6,
+      maxIterations: 500,
+      onIteration: VERBOSE
+        ? (iteration, residual) =>
+            console.log(`# G4.3 n=${n} iter=${iteration} res=${residual.toExponential(3)}`)
+        : undefined,
+    });
     return {
       n,
       pcgMgIters: solve.iterations,
