@@ -279,8 +279,8 @@ are registered before code. Amendments are dated and old text preserved.
 
 - `G4.1`: uniform V-cycle `ρ=0.1534` at `32³` (gate `≤0.20`) and `ρ=0.1558` at `128³` (gate `≤0.25`) - **pass, h-independent** (within 1.6%).
 - `G4.2`: high-contrast `ρ=0.4571` at `16³`; gate `≤0.50`; `32³` `ρ=0.2446` (official harness 2026-12-06; the registered historical value is `0.4544`).
-- `G4.3`: after the fix, `16` contrast iterations at `32³` to `1e-6`. Earlier record: `32³→128³` pair `15→16`, growth `1.0667`, both converged; the 128³ pair is being re-measured.
-- `G4.4`: earlier record - MG-PCG vs Jacobi `64³`, solution rel `2.945e-7`; `15` vs `971` iterations; re-measuring on the fixed tree.
+- `G4.3`: after the fix, `32³→128³` pair `16→17`, growth `1.0625` (gate ≤1.5×), both converged; residuals `9.49e-7` / `3.49e-7`.
+- `G4.4`: MG-PCG vs Jacobi `64³`, solution rel `1.528e-7` (gate <1e-5); `17` vs `971` iterations.
 - **`G4.5` deferred** (amended 2026-12-06): no GPU hierarchy; the app ships GPU Jacobi-PCG and the CPU hierarchy is the validated deliverable.
 - Recorded high-contrast limitation; density restriction order bug fixed; smoothed prolongation measured/rejected.
 - **Shipped app uses GPU Jacobi-PCG, not multigrid.**

@@ -11,7 +11,34 @@ carries `gitSha` and `dirty`; the gate objects add their own fields
 `msPerVcycle` field times warmed-up `mg.vcycle` calls only; `setupMs`,
 `convergenceMs` and `pcgMs` are separate.
 
-## 2026-12-06 run
+## 2026-12-07 re-measurement (post-fix)
+
+After the Chebyshev spectral fix (`3428026`), the M4 gates were re-measured. The
+first run was killed by a 10 h harness timeout after five records; the tail run
+completed the rest. Both ran on a clean tracked tree.
+
+- [`2026-12-06T06-10-37Z-3428026.json`](2026-12-06T06-10-37Z-3428026.json) -
+  commit `3428026`, partial (G4.1 x2, G4.2 x2, G4.3@32).
+- [`2026-12-07T06-46-45Z-3e788d3.json`](2026-12-07T06-46-45Z-3e788d3.json) -
+  commit `3e788d3` (`mg-bench --only=G4.3,G4.4`; `3e788d3` only adds verbose
+  logging over `3428026`): G4.3@32 (baseline), G4.3@128, G4.3-pair, G4.4.
+
+A separate parallel `--only=G4.4` run produced the same record
+(`mgIters=17`, `solRel=1.528e-7`) and is not duplicated here.
+
+### Result
+
+- G4.1 32³ / 128³: `rho=0.1534` / `0.1558` (gates <= 0.20 / <= 0.25) - **pass**,
+  factors within 1.6%.
+- G4.2 16³ / 32³: `rho=0.4571` / `0.2446` (gate <= 0.50) - pass.
+- G4.3: 16 iterations at 32³, 17 at 128³, **growth 1.0625** (gate <= 1.5x),
+  17 <= 20, both converged - **pass**.
+- G4.4: MG 17 iterations vs Jacobi 971 at 64³, `solRel=1.528e-7` (gate < 1e-5) -
+  **pass**.
+
+These supersede the 2026-12-06 record below for every gate it measured.
+
+## 2026-12-06 run (pre-fix, superseded)
 
 - File: [`2026-12-06T08-04-42Z-365e3a0.json`](2026-12-06T08-04-42Z-365e3a0.json)
 - Commit: `365e3a00fc1abb7a2657bb72129d6441a6729418`
@@ -47,6 +74,9 @@ than hidden. See [`docs/RESULTS.md`](../../docs/RESULTS.md) and
 [`docs/gates/milestone-4.md`](../../docs/gates/milestone-4.md).
 
 ### 64^3 standalone probe (exploratory, not in the record)
+
+*Resolved 2026-12-07: with the spectral fix the 64^3 probe ratio is 0.155 (was
+3.14; see `docs/RESULTS.md`). The paragraph below is the pre-fix finding.*
 
 The standalone V-cycle also diverges at 64^3 (6 levels): `rho=3.1418`, residual
 2.26e-3 -> 1.44e6 over 20 cycles. A random RHS reproduces the same 3.142 ratio,

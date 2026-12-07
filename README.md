@@ -107,7 +107,7 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 | 1 | 2D CPU reference SIMP, matched to a literal port | **done** — G1.2 closed 2026-12-06 against the pinned listing under Octave |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | **done** |
 | 3 | WebGPU K·u and PCG, parity with CPU | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid, 1M elements | **G4.1 now passes** — `ρ=0.1534 @32³` and `ρ=0.1558 @128³` (gates ≤ 0.20 / ≤ 0.25, factors within 1.6%); G4.2 `ρ=0.4571 @16³, 0.2446 @32³` (gate ≤ 0.50); G4.3@32³ `16` iters; the 128³ pair and G4.4 are being re-measured after the smoother fix; G4.5 deferred |
+| 4 | Geometric multigrid, 1M elements | **G4.1 now passes** — `ρ=0.1534 @32³` and `ρ=0.1558 @128³` (gates ≤ 0.20 / ≤ 0.25, factors within 1.6%); G4.2 `ρ=0.4571 @16³, 0.2446 @32³` (gate ≤ 0.50); G4.3 pair `16→17` iters, growth `1.0625` (pass); G4.4 `solRel=1.528e-7` (pass); G4.5 deferred |
 | 5 | Heaviside, passive regions, multi-load, symmetry, UI | **closed** — G5.1–G5.6 all measured; G5.1/G5.5/G5.6 with dated amendments |
 | 6 | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; STLs + protocol delivered) |
 
@@ -124,8 +124,8 @@ Short version; the normative description is [docs/METHOD.md](docs/METHOD.md).
 - **PCG.** Jacobi-preconditioned, device-side, with a measured true residual. A
   geometric-multigrid V-cycle is implemented and gated separately (M4): after the
   2026-12-06 Chebyshev spectral fix, G4.1 passes at 32³ (ρ=0.1534) and 128³
-  (ρ=0.1558), and the PCG-MG deliverable passed G4.3/G4.4 on the earlier record
-  (the pair is being re-measured). The high-contrast factor is a recorded
+  (ρ=0.1558), and the PCG-MG deliverable passes G4.3 (16→17 iterations, growth
+  1.0625) and G4.4 (17 vs 971, solRel=1.528e-7). The high-contrast factor is a recorded
   limitation, so the shipped app runs the Jacobi path.
 - **SIMP + optimality criteria** with a density filter and Heaviside projection
   under continuation.

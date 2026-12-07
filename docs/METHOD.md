@@ -161,9 +161,9 @@ optional W exists.
 `M⁻¹` is one V-cycle. Measured M4 results after the 2026-12-06 spectral fix:
 `ρ=0.1534` at `32³` and `ρ=0.1558` at `128³` uniform (gates `≤0.20`/`≤0.25`, both
 pass; factors within 1.6%); `ρ=0.4571` at `16³` and `ρ=0.2446` at `32³` for high
-contrast with corrected density restriction and `coarseIters=40`; PCG-MG `16`
-iterations at `32³`, with the `32³→128³` pair and G4.4 being re-measured after
-the fix. See `docs/RESULTS.md`. The app itself still uses GPU Jacobi-PCG;
+contrast with corrected density restriction and `coarseIters=40`; PCG-MG
+`16→17` iterations at `32³→128³` (growth `1.0625`, pass), `17` vs `971` Jacobi
+at `64³` (`solRel=1.528e-7`). See `docs/RESULTS.md`. The app itself still uses GPU Jacobi-PCG;
 multigrid is a separate CPU preconditioner.
 
 ## 6. Optimization

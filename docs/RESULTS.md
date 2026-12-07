@@ -202,8 +202,8 @@ document.
 |------|--------|----------|
 | G4.1 | **pass** | Uniform-density V-cycle, `scripts/mg-bench.mjs`, after the 2026-12-06 spectral fix (`3428026`): ρ = **0.1534** at 32³ (gate ≤ 0.20; 8 pre-floor samples) and ρ = **0.1558** at 128³ (gate ≤ 0.25; 7 pre-floor samples, 7 levels) — the two factors are within 1.6%. The pre-fix record at `365e3a0` was 0.1512 / 0.6155 (128³ fail); the 64³ probe went 3.14 (divergent) → 0.155. |
 | G4.2 | **pass (amended)** | High-contrast SIMP field (frozen from the 16×8×8 golden trajectory, Emin=1e-6): ρ = **0.4571** at 16³ with the corrected density restriction and a near-exact iterative coarse solve (gate ≤ 0.50); 32³ confirmation **ρ = 0.2446**. (The registered historical value is 0.4544 from a 16-cycle scratch run; the official harness gave 0.4556 before the fix.) Previous ρ = 0.87/0.90 came from a density-restriction bug that made the coarse cycles stagnate — see below. |
-| G4.3 | **pass (earlier record); 128³ pair re-measuring** | After the fix, 32³ = **16** iterations (`pcgMgRes=9.49e-7`, converged). Earlier full record at `365e3a0`: **15** at 32³ and **16** at 128³ (contrast field, `coarseIters=0`, max 500), growth **1.0667** (gate ≤ 1.5×), large-N **16 ≤ 20**, both `converged: true`, final residuals **5.22e-7** / **4.69e-7**. The 128³ pair is being re-measured on the fixed tree. |
-| G4.4 | **pass (earlier record); re-measuring** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **2.945e-7** (gate < 1e-5); MG 15 iters vs Jacobi 971 iters, MG ~8.4e-7 / Jacobi ~9.5e-7 residual. *(2026-12-04 re-measurement after the G4.2 density-restriction fix: MG 89→15 iters, solRel 3.69e-7→2.945e-7; prior numbers retained in history.)* |
+| G4.3 | **pass** | PCG-MG iterations to a measured 1e-6 relative residual: **16** at 32³ and **17** at 128³ (contrast field, `coarseIters=0`, max 500), paired run at `3e788d3`, 2026-12-07; growth **1.0625** (gate ≤ 1.5×), large-N **17 ≤ 20**, both `converged: true`; final residuals **9.49e-7** / **3.49e-7**. Pre-fix record at `365e3a0`: 15→16, growth 1.0667. |
+| G4.4 | **pass** | MG-PCG vs Jacobi-PCG at 64³ (contrast), same matrix and tolerance: solution relative difference **1.528e-7** (gate < 1e-5); MG **17** iters vs Jacobi **971** iters, MG ~3.3e-7 / Jacobi ~9.5e-7 residual. *(Pre-fix record: MG 15, solRel 2.945e-7; history retained.)* |
 | G4.5 | **deferred** (amended 2026-12-06) | No GPU hierarchy built; the CPU hierarchy is the validated deliverable and the app ships GPU Jacobi-PCG. A WebGPU kernel set is future work, not a measured defect. |
 
 ## G4.1 fixed: Chebyshev spectral estimate (2026-12-06)
@@ -219,8 +219,10 @@ The estimate now runs **60 steps with a 5% margin** (`3428026`). Re-measured:
 | G4.1 @ 128³ | 0.6155 | **0.1558** |
 | G4.2 @ 16³ / 32³ | 0.4556 / 0.2439 | 0.4571 / 0.2446 |
 | G4.3 @ 32³ | 15 | 16 |
+| G4.3 pair (32³→128³) | 15→16 (growth 1.0667) | 16→17 (growth 1.0625) |
+| G4.4 `solRel` | 2.945e-7 | 1.528e-7 |
 
-G4.1 is now **pass** at both registered grids and h-independent. The 5% margin costs setup time (the 128³ hierarchy setup went from 810 s to 2,957 s) but buys a converging cycle. No threshold changed. The 128³ G4.3 pair and G4.4 are being re-measured on the fixed tree; the sections below are the pre-fix record.
+G4.1 is now **pass** at both registered grids and h-independent. The 5% margin costs setup time (the 128³ hierarchy setup went from 810 s to 2,957 s) but buys a converging cycle. No threshold changed. The 128³ G4.3 pair was then measured at 16→17 iterations (growth 1.0625) and G4.4 at `solRel=1.528e-7`; both pass. The sections below are the pre-fix record.
 
 ## [pre-fix record] G4.1 128³ measured; standalone V-cycle was not h-independent (2026-12-06)
 
@@ -366,12 +368,13 @@ known approximation; it does not change the G4.2 conclusion.
 
 `G4.1` timing is split: `setupMs`, `convergenceMs`, `pcgMs`, and `msPerVcycle`.
 `msPerVcycle` times 20 warmed-up `mg.vcycle(0,p.loads,x)` calls only (no hierarchy
-setup, no `op.apply`, no PCG); `timedVcycles=20`. On the 2026-12-06 run:
-32³ `setupMs=11047`, `convergenceMs=78159`, `pcgMs=19677`,
-`msPerVcycle=4028.35`; 128³ `setupMs=810596`, `convergenceMs=7232949`,
-`pcgMs=2186069`, `msPerVcycle=358813.2`. The 128³ leg is over the practical
-wall-time budget, but G4.1 is a convergence-factor gate, not a time gate; the
-time is reported so the cost is not hidden.
+setup, no `op.apply`, no PCG); `timedVcycles=20`. On the 2026-12-07 run:
+32³ `setupMs=29684`, `convergenceMs=98133`, `pcgMs=25229`,
+`msPerVcycle=5023.85`; 128³ `setupMs=2957084`, `convergenceMs=8746713`,
+`pcgMs=1868432`, `msPerVcycle=436822`. The 128³ setup is 3.6× the pre-fix
+810596 ms because the spectral estimate now runs 60 steps with a margin. The 128³
+leg is over the practical wall-time budget, but G4.1 is a convergence-factor gate,
+not a time gate; the time is reported so the cost is not hidden.
 
 ## Commands
 

@@ -154,6 +154,5 @@ the definition says so.
   no-tuning rule. Physical-print gate G6.5 optional per ROADMAP. No thresholds
   changed; M4's G4.1 now passes at 32³/128³ (0.1534/0.1558 after the
   2026-12-06 spectral fix), G4.5 (deferred 2026-12-06) and G3.5 remain known
-  gaps and are not M6 gates. M4's G4.3 128³ pair passed on the pre-fix record
-  and is being re-measured. M1's G1.2 was closed on 2026-12-06 by an Octave run
+  gaps and are not M6 gates. M4's G4.3 128³ pair passes (16→17, growth 1.0625). M1's G1.2 was closed on 2026-12-06 by an Octave run
   of the pinned listing.

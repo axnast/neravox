@@ -15,8 +15,9 @@ short human history.
   the old estimate was 12% low at 64³, so the polynomial amplified the modes
   above its interval - the standalone V-cycle diverged at 3.14/cycle there.
   Re-measured: **G4.1 passes at 128³ (ρ=0.1558, was 0.6155)** and 32³ (0.1534);
-  64³ probe 3.14 → 0.155; G4.2 0.4571/0.2446; G4.3@32 16 iterations. No gate
-  threshold changed. This supersedes the G4.1 conclusions in the entries below.
+  64³ probe 3.14 → 0.155; G4.2 0.4571/0.2446; G4.3 pair 16→17 (growth 1.0625);
+  G4.4 `solRel=1.528e-7`. No gate threshold changed. This supersedes the G4.1
+  conclusions in the entries below.
 - Recorded **G4.5 (GPU multigrid hierarchy) as deferred** by dated amendment:
   the app ships GPU Jacobi-PCG and the CPU hierarchy is the validated
   deliverable. No wall-time or storage number is claimed.

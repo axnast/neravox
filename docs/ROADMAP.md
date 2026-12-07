@@ -10,7 +10,7 @@ code exists.
 | 1 | 2D CPU reference SIMP | Matches a literal 88-line port per iteration on MBB and cantilever | **done** — G1.2 closed 2026-12-06 (Octave) |
 | 2 | 3D CPU, matrix-free, Jacobi-PCG | Matches a dense solve; beam deflection within 5%; mesh-refinement convergence | **done** |
 | 3 | WebGPU K·u and PCG | Matches the CPU solve inside f32 tolerance; speedup measured and recorded | **done** except G3.5 (second GPU) |
-| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **G4.1 passes and is h-independent**: ρ = 0.1534 at 32³ and 0.1558 at 128³ (gates ≤ 0.20 / ≤ 0.25); G4.2 passes (0.4571 @16³, 0.2446 @32³); G4.3/G4.4 from the earlier record, pair re-measuring; G4.5 deferred (amended 2026-12-06) |
+| 4 | Geometric multigrid | Convergence factor ≤ 0.2, h-independent; 1M elements solved in a tab | **G4.1 passes and is h-independent**: ρ = 0.1534 at 32³ and 0.1558 at 128³ (gates ≤ 0.20 / ≤ 0.25); G4.2 passes (0.4571 @16³, 0.2446 @32³); G4.3 pair 16→17 (growth 1.0625); G4.4 solRel 1.528e-7; G4.5 deferred (amended 2026-12-06) |
 | 5 | Features | Heaviside, passive regions, multi-load, symmetry, UI, STL | **closed** — all gates measured; see gates/milestone-5.md |
 | 6 | Ship | Public app, docs, benchmark report, held-out evaluation | **done** except G6.5 (physical print not tested — no printer; artifacts delivered) |
 
@@ -81,8 +81,8 @@ Delivered so far:
   ≤ 0.25), the two factors within 1.6%. The 20-step power estimate of λmax was
   12% low at 64³, which made the Chebyshev polynomial amplify the modes above
   its interval (the 64³ V-cycle diverged at 3.14/cycle). With 60 steps + a 5%
-  margin the 64³ probe is 0.155. The PCG-MG pair and G4.4 are being re-measured
-  on the fixed tree; the earlier record passed them.
+  margin the 64³ probe is 0.155. The PCG-MG pair passes (16→17 iterations,
+  growth 1.0625) and G4.4 gives `solRel = 1.528e-7`.
 - G4.2 **pass (amended 2026-12-04)**: the high-contrast failure came from a
   density-restriction order bug that made the coarse V-cycles stagnate. After
   the fix, a near-exact iterative solve of the level-1 Galerkin system
