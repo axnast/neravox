@@ -104,9 +104,11 @@ $json = $raw |
 
 @($json | ConvertFrom-Json) |
   ConvertTo-Json -Depth 20 |
-  Set-Content -Path (Join-Path $outDir 'mg128.result.json') -Encoding UTF8
+  ForEach-Object { [System.IO.File]::WriteAllText((Join-Path $outDir 'mg128.result.json'), $_) }
 ```
 
-`mg128.log` is ignored by `.gitignore` (`*.log`); commit only the
+`Set-Content -Encoding UTF8` on Windows PowerShell 5.1 writes a BOM, which makes
+the file invalid JSON for strict parsers; `File.WriteAllText` writes UTF-8 with no
+BOM. `mg128.log` is ignored by `.gitignore` (`*.log`); commit only the
 `*.result.json` evidence file. The result file has no `timestamp` field of its
 own, so the filename records when the run finished.

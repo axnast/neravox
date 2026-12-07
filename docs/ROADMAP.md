@@ -87,11 +87,11 @@ Delivered so far:
   density-restriction order bug that made the coarse V-cycles stagnate. After
   the fix, a near-exact iterative solve of the level-1 Galerkin system
   (`coarseIters = 40`, PCG preconditioned by the rest of the hierarchy) gives
-  **ρ = 0.4544** at 16³ (gate ≤ 0.50). A direct two-grid solve gives 0.4556
-  with the shipped Chebyshev-4 smoother, so the smoother is sufficient.
-  **32³ confirmation measured:** **ρ = 0.2439** (11 samples, `coarseIters=40`;
-  official `mg-bench` 20-cycle + standalone 16-cycle variants recorded in
-  `docs/gates/milestone-4.md`; registered ρ=0.4544@16³ unchanged).
+  **ρ = 0.4571** at 16³ (gate ≤ 0.50) on the official harness; 32³
+  confirmation **ρ = 0.2446**. The registered historical value is
+  `ρ = 0.4544`@16³ (16-cycle scratch run); the official harness gave 0.4556
+  before the smoother fix. A direct two-grid solve gives 0.4556 with the
+  shipped Chebyshev-4 smoother, so the smoother is sufficient.
 - G4.2's smoothed (operator-dependent) prolongation was measured and rejected
   earlier — it fixes the two-grid factor (0.52 → 0.44 at k=1) but not the old
   multilevel cycle (0.857 → 0.846) and costs 4.7× per cycle. The negative result

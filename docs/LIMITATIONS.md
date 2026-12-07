@@ -8,7 +8,7 @@ in [`RESULTS.md`](RESULTS.md).
 
 | ID | What is not met | Impact | Workaround / evidence |
 |----|-----------------|--------|------------------------|
-| **V-cycle symmetry / SPD** | Not proven; the A-inner-product test did not pass at the tested tolerance | PCG-MG convergence is **empirical**, not guaranteed by CG theory | No symmetric or SPD preconditioner is claimed anywhere in these docs. See [`METHOD.md`](METHOD.md) |
+| **V-cycle symmetry / SPD** | Not proven; measured ~1% Euclidean / ~5% A-inner asymmetry at 8³ | PCG-MG convergence is **empirical**, not guaranteed by CG theory | No symmetric or SPD preconditioner is claimed anywhere in these docs. See [`METHOD.md`](METHOD.md) |
 | **G4.5** GPU hierarchy | Deferred, out of scope | No GPU multigrid. The app runs GPU Jacobi-PCG; the CPU hierarchy is validated in `src/solver` only | Deliberate scope choice; see [`gates/milestone-4.md`](gates/milestone-4.md) |
 | **G3.5** second GPU | Not run; hardware unavailable | Cross-vendor coverage is limited to the one tested device (AMD RDNA-2) | Run `npm run probe` / `npm run e2e` on a second device when one exists |
 | **G6.5** physical print | **Not tested**; no printer in this environment | Watertightness is verified in software; actual printability is not | Protocol + STLs in [`PHYSICAL.md`](PHYSICAL.md) and `bench/stl/` |
@@ -17,10 +17,14 @@ in [`RESULTS.md`](RESULTS.md).
 
 ### V-cycle symmetry / SPD
 
-The V-cycle preconditioner is not proven symmetric in the A-inner product: the
-attempted test did not pass at the tested tolerance, so no symmetric or SPD
-preconditioner is claimed. PCG-MG convergence (`G4.3`/`G4.4`) is empirical
-evidence, not a theorem-backed guarantee. Flexible CG is not used.
+The V-cycle preconditioner is not symmetric. An 8³ numerical probe measures about
+1% relative asymmetry in the Euclidean inner product and about 5% in the A-inner
+product; the attempted A-inner-product symmetry test did not pass either. The
+coarse-grid correction alone is symmetric to 1e-15, so the asymmetry comes from
+using the same non-symmetric Richardson smoother before and after it (post is not
+preᵀ). PCG-MG convergence (`G4.3`/`G4.4`) is therefore empirical evidence, not a
+theorem-backed guarantee. A symmetric variant - an adjoint post-smoother, at the
+same matvec cost - is future work and would require a full M4 re-benchmark.
 
 ### G6.5 — physical print
 

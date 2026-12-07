@@ -222,7 +222,7 @@ The estimate now runs **60 steps with a 5% margin** (`3428026`). Re-measured:
 | G4.3 pair (32³→128³) | 15→16 (growth 1.0667) | 16→17 (growth 1.0625) |
 | G4.4 `solRel` | 2.945e-7 | 1.528e-7 |
 
-G4.1 is now **pass** at both registered grids and h-independent. The 5% margin costs setup time (the 128³ hierarchy setup went from 810 s to 2,957 s) but buys a converging cycle. No threshold changed. The 128³ G4.3 pair was then measured at 16→17 iterations (growth 1.0625) and G4.4 at `solRel=1.528e-7`; both pass. The sections below are the pre-fix record.
+G4.1 is now **pass** at both registered grids and h-independent. The 5% margin costs setup time (the 128³ hierarchy setup went from 810 s to 2,957 s) but buys a converging cycle. No threshold changed. The 128³ G4.3 pair was then measured on 2026-12-07 at 16→17 iterations (growth 1.0625) and G4.4 at `solRel=1.528e-7`; both pass. The sections below are the pre-fix record.
 
 ## [pre-fix record] G4.1 128³ measured; standalone V-cycle was not h-independent (2026-12-06)
 
@@ -593,7 +593,7 @@ npm run bench               # G6.2, regenerate docs/BENCHMARKS.md
 npm run bench:check         # G6.2, validate records
 npm run build               # G6.3
 npm run e2e                 # G6.3, headless app + no-post-load-request check
-npm test                    # 22 files, 86 tests at M6 close (24 files, 100 tests now)
+npm test                    # 22 files, 86 tests at M6 close (24 files, 102 tests now)
 ```
 
 

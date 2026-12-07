@@ -17,12 +17,12 @@ no server, nothing uploaded.
 > the GPU and downloads a watertight STL. The four registered held-out problems
 > (bridge, L-bracket, torsion block, mounting plate) were evaluated once with the
 > shipped pipeline and no tuning: all watertight, volume error ≤ 7.8e-7, grayness
-> ≤ 0.49%. Open: M3's second-GPU check, G4.5's GPU hierarchy (deferred), and the
-> optional physical print (G6.5) — protocol and STLs are in
-> [docs/PHYSICAL.md](docs/PHYSICAL.md).
+> ≤ 0.49%. Open: M3's second-GPU check, G4.5's GPU hierarchy (deferred), the
+> unproven V-cycle symmetry/SPD guarantee, and the optional physical print
+> (G6.5) — protocol and STLs are in [docs/PHYSICAL.md](docs/PHYSICAL.md).
 > See [docs/TECHNICAL-OVERVIEW.md](docs/TECHNICAL-OVERVIEW.md),
 > [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
-> [docs/gates](docs/gates).
+> [docs/LIMITATIONS.md](docs/LIMITATIONS.md), [docs/gates](docs/gates).
 
 ## What it does
 

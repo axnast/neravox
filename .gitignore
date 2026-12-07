@@ -7,3 +7,6 @@ coverage/
 
 # Local mg-bench captures; commit curated evidence under bench/mg/ instead.
 bench/mg128*/
+
+# Octave transcripts are committed evidence (G1.2), unlike throwaway logs.
+!reference/octave/*.log

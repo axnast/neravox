@@ -1,6 +1,6 @@
 # Milestone 4 gates: geometric multigrid preconditioner
 
-**Status: CLOSED** 2026-12-04, amended 2026-12-06. G4.1 **passes**: ρ = 0.1534
+**Status: CLOSED** 2026-12-04, amended 2026-12-06, re-measured 2026-12-07. G4.1 **passes**: ρ = 0.1534
 at 32³ and ρ = 0.1558 at 128³ (gates ≤ 0.20 / ≤ 0.25, factors within 1.6%) after
 the Chebyshev spectral fix. G4.2 **pass (amended)** at 16³ (ρ = 0.4571; 32³
 confirmation ρ = 0.2446). G4.3 **pass**: 16 → 17 iterations at 32³ → 128³,
@@ -198,6 +198,8 @@ publish the negative result. Do not keep tuning indefinitely.
   `src/solver/multigrid/hierarchy.ts`; commit `3428026`). Measured on the fixed
   tree: **G4.1@32 ρ=0.1534, G4.1@128 ρ=0.1558** (gate ≤ 0.25, **pass**; the two
   factors within 1.6%), 64³ probe **0.155** (was 3.14), G4.2@16 0.4571, G4.2@32
-  0.2446, G4.3@32 16 iterations. No threshold changed. The 128³ G4.3 pair was
-  then measured at 16→17 iterations (growth 1.0625) and G4.4 at
-  `solRel=1.528e-7`; the numbers in the earlier entries are the pre-fix record.
+  0.2446, G4.3@32 16 iterations. No threshold changed.
+- **2026-12-07 - M4 re-measurement complete.** The 128³ G4.3 pair measured
+  16→17 iterations (growth 1.0625, gate ≤ 1.5×) and G4.4 `solRel=1.528e-7`
+  (gate < 1e-5); both pass. This finishes the 2026-12-06 re-run after the
+  Chebyshev fix; the numbers in the earlier entries are the pre-fix record.
