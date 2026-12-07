@@ -11,18 +11,21 @@ export class ElementScatterOperator implements Operator {
   private readonly ke: Float64Array;
   private readonly fixed: Uint8Array;
   private readonly Emin: number;
-  private readonly penal: number;
   private readonly factors: Float64Array;
   private readonly ue = new Float64Array(24);
   private readonly ze = new Float64Array(24);
   private readonly sk: ReturnType<typeof sparseKe>;
 
   constructor(mesh: Mesh3D, ke: Float64Array, fixed: Uint8Array, Emin = E_MIN, penal = 3) {
+    // setDensity and the callers' sensitivities are written for p=3. Reject any
+    // other penalty instead of silently computing the wrong stiffness.
+    if (penal !== 3) {
+      throw new Error(`ElementScatterOperator implements SIMP p=3; got penal=${penal}`);
+    }
     this.mesh = mesh;
     this.ke = ke;
     this.fixed = fixed;
     this.Emin = Emin;
-    this.penal = penal;
     this.nDof = mesh.nDof;
     this.factors = new Float64Array(mesh.nElem).fill(1);
     this.sk = sparseKe(ke);

@@ -37,6 +37,8 @@ export function run2d(problem: Problem2D, options: Run2DOptions = {}): Trajector
   const maxIterations = options.maxIterations ?? DEFAULT_MAX_ITERATIONS;
   const reverse = options.reverse ?? false;
   const { nelx, nely, nElem, nDof, edof, fixed, loads, penal, Emin, ft, volfrac } = problem;
+  // The sensitivity below is written for p=3 (x^(p-1) = x^2).
+  if (penal !== 3) throw new Error(`run2d implements SIMP p=3; got penal=${penal}`);
   const ke = quad4Ke(problem.nu);
   const filter = buildConeFilter2D(nelx, nely, problem.rmin, reverse);
   const bw = bandWidth(edof);

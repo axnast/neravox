@@ -312,7 +312,7 @@ All registered gates measured. Feature set:
 - `G6.5` **not tested:** no printer/load hardware; optimized L-bracket +
   equal-mass protocol in `PHYSICAL.md`; STLs delivered. Not counted as a physical
   result.
-- `npm run check` currently: **24 test files, 102 tests**; `bench:check` valid;
+- `npm run check` currently: **24 test files, 103 tests**; `bench:check` valid;
   Prettier/lint/typecheck/build/audit clean.
 
 **M6 held-out results (CPU f64 reference, commit `23110f3`, 2026-12-05T12:25:49Z):**

@@ -32,8 +32,10 @@ export class GpuOperator {
     ke: Float64Array,
     fixed: Uint8Array,
     private readonly Emin = 1e-6,
-    private readonly penal = 3,
+    penal = 3,
   ) {
+    // setDensity is written for p=3; reject any other penalty.
+    if (penal !== 3) throw new Error(`GpuOperator implements SIMP p=3; got penal=${penal}`);
     this.device = device;
     this.nDof = mesh.nDof;
     this.nElem = mesh.nElem;

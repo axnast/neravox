@@ -81,6 +81,13 @@ describe("matrix-free operator", () => {
     expect(asymmetry(op.dense(), mesh.nDof)).toBeLessThan(1e-13);
   });
 
+  it("rejects a penalty the implementation does not support", () => {
+    const mesh = buildMesh(grid);
+    expect(() => new ElementScatterOperator(mesh, ke, new Uint8Array(mesh.nDof), 1e-6, 2)).toThrow(
+      /SIMP p=3/,
+    );
+  });
+
   it("masks fixed DOFs and conserves total force (G2.8)", () => {
     const p = cantilever3D(3, 3, 3);
     const op = new ElementScatterOperator(p.mesh, ke, p.fixed, p.Emin, p.penal);
