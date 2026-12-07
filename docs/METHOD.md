@@ -3,7 +3,7 @@
 What Neravox computes, in the order the code computes it. This is the normative
 description: when the implementation and this document disagree, one of them is a
 bug. Constants are pinned in the table at the end and repeated as named exports in
-`src/core/constants.ts` once that file exists.
+`src/core/constants.ts`.
 
 Notation: `n_e` is the element count, `n_dof` the number of displacement DOFs,
 `x` the design variables, `u` nodal displacements, `f` the load vector.
@@ -269,7 +269,7 @@ positive-volume checks, gates the export.
 | OC damping | 0.5 | Exponent on `B`. |
 | `η` | 0.5 | Projection. |
 | β schedule | 1,2,4,8,16,32 | Every 20 iterations or on change < 0.01. |
-| volume tol | 1e-6 | |
+| volume tol | 1e-3 (λ width) / 1e-4 / 1e-6 | Relative volume gap: the bisection stops on a `1e-3` relative λ width by default; the app and M6 pass `1e-4`, G5.2 `1e-6`. |
 | CG tol | 1e-10 / 1e-4 / 1e-6 | Relative **true** residual, per path: `1e-10` is the `pcg`/`optimize3d` default, `1e-4` the shipped app and M6 held-out, `1e-6` `mg-bench`, `1e-8` the G4.2 coarse solve. |
 | CG max iterations | 2000 / 1500 / 500 | App and M6 `2000`; `optimize3d` default `1500`; `mg-bench` G4.3/G4.4 `500`. A hit here is a failure to report, not a pass. |
 | Isosurface threshold | 0.5 | On the projected density, sampled at element centres. |
