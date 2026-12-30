@@ -9,7 +9,7 @@
 import { el } from "./dom.ts";
 import { formatBytes } from "./format.ts";
 import { createViewer, type Viewer } from "./viewer.ts";
-import { cantilever3D } from "../fem/problems/cantilever.ts";
+import { PROBLEMS, problemById, quickGridIndex, type ProblemSpec } from "./problems.ts";
 import { hex8Ke } from "../core/hex8.ts";
 import { GpuOperator } from "../gpu/operator.ts";
 import { optimizeGpu, type GpuSimpResult } from "../gpu/simp.ts";
@@ -59,42 +59,54 @@ export interface DesignRun {
   path: "gpu" | "cpu";
 }
 
-const GRIDS = [
-  { label: "32 × 16 × 16 (gate size)", nx: 32, ny: 16, nz: 16 },
-  { label: "16 × 8 × 8 (quick)", nx: 16, ny: 8, nz: 8 },
-  { label: "48 × 24 × 24 (slow)", nx: 48, ny: 24, nz: 24 },
-];
-
 /** The CPU fallback runs on the main thread, so it is capped to a small grid. */
-const CPU_GRID = 1;
 const CPU_MAX_ITERATIONS = 36;
 
 export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): DesignApp {
   const viewer: Viewer = createViewer();
 
+  // The problem registry owns the grid list; picking a problem rebuilds the
+  // grid options and resets the volume target to that problem's default.
+  const problemSelect = el("select", { class: "input" });
+  for (const spec of PROBLEMS) {
+    problemSelect.append(el("option", { value: spec.id, text: spec.label }));
+  }
+  const problemNote = el("p", { class: "note" });
+
   const gridSelect = el("select", { class: "input" });
-  for (const [index, grid] of GRIDS.entries()) {
-    const elements = grid.nx * grid.ny * grid.nz;
-    // Say what the grid costs, and refuse the ones this device cannot hold.
-    // The probe knows the real per-element working set now (see D13), so this
-    // is a measurement, not a guess from one 12-byte field.
-    const fit = capacity ? gridFit(elements, capacity) : { fits: true, reason: "ok" as const };
-    const suffix = capacity
-      ? ` · ${formatBytes(residentBytes(elements))}${
-          fit.fits
-            ? ""
-            : fit.reason === "buffer"
-              ? " — exceeds the buffer ceiling"
-              : " — may exceed device memory"
-        }`
-      : "";
-    gridSelect.append(
-      el("option", {
-        value: String(index),
-        text: `${grid.label}${suffix}`,
-        disabled: capacity !== undefined && !fit.fits,
-      }),
-    );
+  function currentSpec(): ProblemSpec {
+    return problemById(problemSelect.value);
+  }
+  function rebuildGrids(): void {
+    const spec = currentSpec();
+    gridSelect.replaceChildren();
+    for (const [index, grid] of spec.grids.entries()) {
+      const elements = grid.nx * grid.ny * grid.nz;
+      // Say what the grid costs, and refuse the ones this device cannot hold.
+      // The probe knows the real per-element working set now (see D13), so this
+      // is a measurement, not a guess from one 12-byte field.
+      const fit = capacity ? gridFit(elements, capacity) : { fits: true, reason: "ok" as const };
+      const suffix = capacity
+        ? ` · ${formatBytes(residentBytes(elements))}${
+            fit.fits
+              ? ""
+              : fit.reason === "buffer"
+                ? " — exceeds the buffer ceiling"
+                : " — may exceed device memory"
+          }`
+        : "";
+      gridSelect.append(
+        el("option", {
+          value: String(index),
+          text: `${grid.label}${suffix}`,
+          disabled: capacity !== undefined && !fit.fits,
+        }),
+      );
+    }
+    // The last grid is the quick one; the first is the registered default.
+    // Without WebGPU the CPU path only runs the quick grid (it is on the main
+    // thread and capped), and the label says so.
+    if (!device) gridSelect.value = String(quickGridIndex(spec));
   }
 
   const iterationsInput = el("input", {
@@ -111,7 +123,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     min: "0.1",
     max: "0.6",
     step: "0.05",
-    value: "0.3",
+    value: String(PROBLEMS[0]!.defaultVolfrac),
   });
   const projectInput = el("input", { type: "checkbox", checked: true });
   // The optimizer is unitless (h = 1); the printer needs a unit. Default is a
@@ -216,17 +228,23 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
 
   async function run(): Promise<DesignRun> {
     if (running) throw new Error("an optimization is already running");
+    const spec = currentSpec();
     if (!device) {
-      gridSelect.value = String(CPU_GRID);
+      gridSelect.value = String(quickGridIndex(spec));
       if (Number(iterationsInput.value) > CPU_MAX_ITERATIONS) {
         iterationsInput.value = String(CPU_MAX_ITERATIONS);
       }
     }
-    const grid = GRIDS[Number(gridSelect.value)]!;
+    const grid = spec.grids[Number(gridSelect.value)]!;
     const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
-    const passiveId = passiveSelect.value as PassivePresetId;
-    const passive = passivePreset(passiveId, grid);
-    if (passive) {
+    // A problem can carry a mask of its own (the L-bracket's void quadrant). It
+    // is not a user choice, and the problem builder has already reconciled it
+    // with the volume target, so it replaces the preset rather than stacking.
+    const problemMask = spec.mask?.(grid);
+    const selectedPreset = passiveSelect.value as PassivePresetId;
+    const passiveId: string = problemMask ? "problem" : selectedPreset;
+    const passive = problemMask ?? passivePreset(selectedPreset, grid);
+    if (passive && !problemMask) {
       // The mask is grid-dependent, so a preset that was feasible at one grid
       // can be infeasible at another (a whole layer is a bigger fraction of a
       // small grid). Check it against the target volume before doing any work.
@@ -273,6 +291,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
 
     logEvent("run:start", {
       path: device ? "gpu" : "cpu",
+      problem: spec.id,
       grid: [grid.nx, grid.ny, grid.nz],
       iterations,
       volfrac,
@@ -282,7 +301,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     });
 
     try {
-      const problem = cantilever3D(grid.nx, grid.ny, grid.nz, volfrac);
+      const problem = spec.build(grid.nx, grid.ny, grid.nz, volfrac);
       const iterationsPerBeta = Math.max(1, Math.round(iterations / 6));
       const started = performance.now();
       const onIteration = (
@@ -474,28 +493,52 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     return bytes;
   }
 
-  /** Describes the current preset against the current grid and volume target. */
+  /** Describes the current problem and preset against the current grid and target. */
   function refreshPassiveNote(): void {
-    const grid = GRIDS[Number(gridSelect.value)]!;
-    const preset = PASSIVE_PRESETS.find((p) => p.id === passiveSelect.value) ?? PASSIVE_PRESETS[0]!;
-    const mask = passivePreset(preset.id, grid);
+    const spec = currentSpec();
+    const grid = spec.grids[Number(gridSelect.value)] ?? spec.grids[0]!;
+    problemNote.textContent = spec.volumeNote
+      ? `${spec.note} Volume fraction is ${spec.volumeNote}.`
+      : spec.note;
+    // A problem's own mask replaces the preset: show what it forces and disable
+    // the preset selector so the two cannot be stacked by accident.
+    const problemMask = spec.mask?.(grid);
+    passiveSelect.disabled = problemMask !== undefined;
+    const preset = problemMask
+      ? undefined
+      : (PASSIVE_PRESETS.find((p) => p.id === passiveSelect.value) ?? PASSIVE_PRESETS[0]!);
+    const mask = problemMask ?? passivePreset(preset!.id, grid);
     const { solid, void: empty } = presetFractions(mask);
-    if (preset.id === "none") {
-      passiveNote.textContent = preset.description;
+    if (problemMask) {
+      const pct = (v: number): string => `${(100 * v).toFixed(1)}%`;
+      passiveNote.textContent =
+        `This problem prescribes ${pct(empty)} of the grid void (its own geometry); ` +
+        `the preset selector is off.`;
+      return;
+    }
+    if (preset!.id === "none") {
+      passiveNote.textContent = preset!.description;
       return;
     }
     const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
     const pct = (v: number): string => `${(100 * v).toFixed(1)}%`;
     const fits = solid <= volfrac + 1e-12 && empty <= 1 - volfrac + 1e-12;
     passiveNote.textContent =
-      `${preset.description} Forces ${pct(solid)} solid, ${pct(empty)} void of the grid` +
+      `${preset!.description} Forces ${pct(solid)} solid, ${pct(empty)} void of the grid` +
       (fits
         ? `; within the ${pct(volfrac)} volume budget.`
         : `; incompatible with the ${pct(volfrac)} volume budget — the run will refuse.`);
   }
+  problemSelect.addEventListener("change", () => {
+    const spec = currentSpec();
+    volfracInput.value = String(spec.defaultVolfrac);
+    rebuildGrids();
+    refreshPassiveNote();
+  });
   gridSelect.addEventListener("change", refreshPassiveNote);
   volfracInput.addEventListener("input", refreshPassiveNote);
   passiveSelect.addEventListener("change", refreshPassiveNote);
+  rebuildGrids();
   refreshPassiveNote();
 
   runButton.addEventListener("click", () => {
@@ -528,6 +571,8 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       el(
         "div",
         { class: "design-controls" },
+        el("label", { class: "field" }, el("span", { text: "Problem" }), problemSelect),
+        problemNote,
         el("label", { class: "field" }, el("span", { text: "Grid" }), gridSelect),
         el("label", { class: "field" }, el("span", { text: "Design iterations" }), iterationsInput),
         el("label", { class: "field" }, el("span", { text: "Volume fraction" }), volfracInput),

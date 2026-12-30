@@ -10,6 +10,16 @@ short human history.
 
 ### Added
 
+- **Problem selector (item 14).** `src/ui/problems.ts` is a registry of the five
+  problems (cantilever, bridge, L-bracket, torsion block, mounting plate) with
+  each one's registered gate grid, a quick grid, its default volume target, a
+  note describing supports and load, and — for the L-bracket — the void-quadrant
+  mask the problem definition requires. `app.ts` builds the problem selector and
+  grid list from the registry instead of importing `cantilever3D`; picking a
+  problem rebuilds the grids, resets the volume target, and disables the passive
+  preset selector when the problem carries its own mask. The CPU fallback picks
+  the smallest registered grid (`quickGridIndex`), not "the last one". The
+  cantilever stays the default and the e2e gate case.
 - **STL export units (item 20).** The optimizer is unitless (`h = 1`); the
   viewer now has a voxel-size field and a millimetre / centimetre / inch
   selector. The scale is applied at STL export (`toBinaryStl` gained an
