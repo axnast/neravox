@@ -160,6 +160,18 @@ from `scripts/m5-bench.mjs` (`npm run m5:bench`).
   not part of the registered compliance criterion. History note: my G5.4 bench
   runs this diagnostic alongside the gate; the registered thresholds are
   unchanged.
+- **2026-12-30 — G5.4 re-measured after 0.2.0: pass, numbers unchanged.**
+  `npm run m5:bench -- --gate=54` at `77479e5` (0.2.0, reduced-variable
+  symmetry per D6). Same grid/iterations/symmetry plane, same provenance
+  envelope except the commit. **symmetricAsymmetry = 1.78e-15** (≤1e-9),
+  unconstrainedAsymmetry = 9.4e-11, symmetricCompliance =
+  unconstrainedCompliance = 7.0489, **relativeDifference = 0** (≤1%). The
+  non-gating diagnostic also reproduces: symmetricAsymmetry 3.4e-15,
+  unconstrainedAsymmetry 1.0, symmetricCompliance 6.7874 vs
+  unconstrainedCompliance 6.5777, relativeDifference 0.0319. The reduced
+  variable path (one value per mirror orbit, sensitivities summed onto the
+  representative) lands on the same design as the old post-hoc averaging path.
+  No threshold changed; the registered 2026-12-04 row is kept as history.
 
 ## Abandon criterion (pre-registered)
 

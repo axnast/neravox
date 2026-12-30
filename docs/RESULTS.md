@@ -666,6 +666,13 @@ The golden trajectories are unaffected: symmetry is off in every golden and
 held-out run, and `tests/golden/cantilever3d.test.ts` still reproduces the
 frozen 16×8×8 run to 1e-10.
 
+The G5.4 gate was re-measured at 0.2.0 rather than assumed unchanged, because
+symmetry *is* on in that benchmark: `npm run m5:bench -- --gate=54` at
+`77479e5` reproduces the recorded numbers exactly (symmetricAsymmetry
+1.78e-15, symmetricCompliance = unconstrainedCompliance = 7.0489,
+relativeDifference 0). Dated amendment in `gates/milestone-5.md`; the
+registered 2026-12-04 row is kept.
+
 ## Still open after 0.2.0
 
 - G3.5 second GPU; G4.5 GPU hierarchy; G6.5 physical print (unchanged).
