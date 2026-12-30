@@ -24,6 +24,12 @@ export class GpuOperator {
   private readonly edofBuffer: GPUBuffer;
   private readonly computeGroups = new Map<GPUBuffer, GPUBindGroup>();
   private readonly reduceGroups = new Map<GPUBuffer, Map<GPUBuffer, GPUBindGroup>>();
+  // Staging arrays reused by every setDensity/setDiagonal call. The design loop
+  // updates these once per iteration; allocating two typed arrays of nElem and
+  // nDof floats each time was pure churn for a writeBuffer call that copies
+  // them immediately.
+  private readonly factorsStaging: Float32Array;
+  private readonly diagStaging: Float32Array;
 
   constructor(
     device: GPUDevice,
@@ -42,6 +48,8 @@ export class GpuOperator {
     // same 576 numbers for every element, so compiling it in removes a binding
     // and lets the inner loop constant-fold.
     this.pipelines = createApplyPipelines(device, Float32Array.from(ke));
+    this.factorsStaging = new Float32Array(mesh.nElem);
+    this.diagStaging = new Float32Array(mesh.nDof);
     this.edofBuffer = createStorage(device, Uint32Array.from(mesh.edof), "edof");
     this.factorsBuffer = createStorage(device, new Float32Array(mesh.nElem).fill(1), "factors");
     this.uBuffer = createStorage(device, new Float32Array(mesh.nDof), "u", GPUBufferUsage.COPY_SRC);
@@ -91,7 +99,7 @@ export class GpuOperator {
   }
 
   setDensity(rho: Float32Array | Float64Array): void {
-    const factors = new Float32Array(this.nElem);
+    const factors = this.factorsStaging;
     for (let e = 0; e < this.nElem; e++) {
       const r = rho[e]!;
       factors[e] = this.Emin + r * r * r * (1 - this.Emin);
@@ -103,11 +111,16 @@ export class GpuOperator {
     );
   }
 
-  setDiagonal(diag: Float32Array): void {
+  setDiagonal(diag: Float32Array | Float64Array): void {
+    // Accept Float64Array directly: the CPU diagonal is f64, and copying it
+    // into a fresh Float32Array only to hand it to writeBuffer allocated on
+    // every design iteration.
+    const staging = this.diagStaging;
+    staging.set(diag);
     this.device.queue.writeBuffer(
       this.diagBuffer,
       0,
-      diag as unknown as GPUAllowSharedBufferSource,
+      staging as unknown as GPUAllowSharedBufferSource,
     );
   }
 

@@ -376,6 +376,13 @@ export function spectralRadius(op: Operator, diag: Float64Array): number {
   const t = new Float64Array(n);
   const w = new Float64Array(n);
   let lambda = 1;
+  // A cold estimate is 60 applies per level, which at 64³ is minutes and was
+  // the dominant cost of starting a run. Power iteration approaches the top
+  // eigenvalue geometrically, so most of those steps add nothing: stop when the
+  // Rayleigh quotient has moved less than 0.1% for two consecutive steps. The
+  // 5% margin above still does the safety work - this changes how long we look,
+  // not what we conclude from what we saw.
+  let stable = 0;
   for (let k = 0; k < POWER_ITERATIONS; k++) {
     op.apply(v, t);
     for (let i = 0; i < n; i++) w[i] = t[i]! / diag[i]!;
@@ -384,7 +391,11 @@ export function spectralRadius(op: Operator, diag: Float64Array): number {
     norm = Math.sqrt(norm);
     if (!(norm > 1e-12)) break;
     for (let i = 0; i < n; i++) v[i] = w[i]! / norm;
+    const moved = Math.abs(norm - lambda) / Math.max(norm, 1e-12);
     lambda = norm;
+    if (k >= 4 && moved < 1e-3) stable++;
+    else stable = 0;
+    if (stable >= 2) break;
   }
   return Math.max(lambda, 1e-6) * SPECTRAL_MARGIN;
 }

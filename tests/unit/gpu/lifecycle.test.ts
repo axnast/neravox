@@ -186,6 +186,49 @@ describe("GPU resource lifecycle", () => {
     operator.destroy();
   });
 
+  it("setDensity and setDiagonal reuse their staging arrays across updates", () => {
+    // Item 11: the design loop calls both once per iteration. Each call used to
+    // allocate a fresh Float32Array (nElem and nDof floats); with a 1M-element
+    // grid that is 12 MB of garbage per iteration. The staging buffers are
+    // allocated once and written over.
+    const { device } = fakeDevice();
+    const { mesh, fixed, ke } = smallSetup();
+    const operator = new GpuOperator(device, mesh, ke, fixed, 1e-6, 3);
+
+    const writes: Array<{ buffer: GPUBuffer; offset: number; data: GPUAllowSharedBufferSource }> =
+      [];
+    (device.queue as unknown as { writeBuffer: (...args: unknown[]) => void }).writeBuffer = (
+      buffer,
+      offset,
+      data,
+    ) => {
+      writes.push({
+        buffer: buffer as GPUBuffer,
+        offset: offset as number,
+        data: data as GPUAllowSharedBufferSource,
+      });
+    };
+
+    const rho = new Float64Array(mesh.nElem).fill(0.4);
+    const diag = new Float64Array(mesh.nDof).fill(2);
+    operator.setDensity(rho);
+    operator.setDiagonal(diag);
+    const first = writes.map((w) => w.data);
+    operator.setDensity(rho);
+    operator.setDiagonal(diag);
+    const second = writes.map((w) => w.data);
+
+    // Same two ArrayBuffer objects, not four fresh ones.
+    expect(second[0]).toBe(first[0]);
+    expect(second[1]).toBe(first[1]);
+    // And the values actually reached the buffers. The factor is the SIMP
+    // interpolation `Emin + rho^3 (1 - Emin)`, not rho^3.
+    expect(Array.from(first[0] as Float32Array)[0]).toBeCloseTo(1e-6 + 0.4 ** 3 * (1 - 1e-6), 6);
+    expect(Array.from(first[1] as Float32Array)[0]).toBe(2);
+
+    operator.destroy();
+  });
+
   it("surfaces DeviceLostError once the device reports loss", async () => {
     const { device } = fakeDevice();
     const { mesh, fixed, ke } = smallSetup();

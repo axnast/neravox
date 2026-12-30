@@ -125,7 +125,7 @@ export async function optimizeGpu(
       cpu.setDensity(xPhys);
       cpu.diagonal(diag64);
       op.setDensity(xPhys);
-      op.setDiagonal(Float32Array.from(diag64));
+      op.setDiagonal(diag64);
 
       const solve = await pcg.solve({
         tolerance: options.tolerance ?? 1e-4,
