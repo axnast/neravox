@@ -1,23 +1,21 @@
 version: 2
+
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       dev-dependencies:
-        dependency-type: development
-    # `typescript-eslint@8.x` peer range is typescript >=4.8.4 <6.1.0;
-    # do not propose TS 7 until typescript-eslint supports it.
-    # @types/node tracks the supported Node line; do not propose a new major.
-    ignore:
-      - dependency-name: typescript
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]
