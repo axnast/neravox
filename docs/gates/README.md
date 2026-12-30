@@ -41,3 +41,19 @@ milestone-1 does not actually contain their definitions; milestone-6.md
 proposed concrete parameters pending user sign-off. **Update (2026-12-05):** the
 user confirmed them, the definitions ran once, and G6.1–G6.4 pass; G6.5 is not
 tested (no printer). Results are in `milestone-6.md` and `docs/RESULTS.md`.
+
+## Gate state by release
+
+Which gate document each release was judged against, and what it closed. A row
+names the release **at the time it shipped**; later re-measurements are dated
+amendments in the gate document, not rewrites of the table above.
+
+| Release | Gates exercised | State at that release |
+|---|---|---|
+| `0.1.0` (2026-12-05) | M0–M2, plus M3 except G3.5 | M0–M2 passed; M3 passed except G3.5 (second real adapter unavailable) |
+| `0.2.0` (2026-12-30) | M3, M4, M5, M6 | Correctness-debt release: no new gates; **G5.4 re-measured** 2026-12-30 (reproduces 1.78e-15 / relDiff 0) and recorded as a dated amendment |
+| `0.3.0` (in progress) | M3, M4, M5, M6 re-measurements | Scale-and-accuracy release. Amendments so far: **G3.2/G3.3** re-measured 2026-12-30 with compensated dots and best-iterate tracking (G3.2 residual 7.11e-6 / solution 1.12e-6; G3.3 compliance relative 8.1e-6, 100% agreement, was 0.0225%); **G5.4** amendment carried from 0.2.0; D1 resolved 2026-12-30 (SwiftShader runs the parity gates in CI, does not close G3.5). Remaining: the consolidated M4/G6 re-measurement after the 0.3.0 numerics work. |
+
+A gate row that says "open" or "deferred" in the table above is the current
+truth for that milestone; the release column records when it was last judged,
+not whether it is now closed.
