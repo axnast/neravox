@@ -55,7 +55,8 @@ export interface AdapterInfo {
 /**
  * Storage buffers the busiest shader stage binds at once. `pcg/init` binds
  * `b, diag, x, r, z, p` - six - which is more than any other stage in the
- * shipped kernels (kapply/compute and pcg/updateX bind five).
+ * shipped kernels. `kapply/compute` used to bind six as well (it carried `ke`
+ * as a storage buffer); since `ke` is a WGSL `const` it binds five.
  */
 export const MAX_STORAGE_BINDINGS = 6;
 

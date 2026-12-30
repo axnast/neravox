@@ -10,7 +10,6 @@ export class GpuOperator {
   readonly uBuffer: GPUBuffer;
   readonly yBuffer: GPUBuffer;
   readonly factorsBuffer: GPUBuffer;
-  readonly keBuffer: GPUBuffer;
   readonly diagBuffer: GPUBuffer;
   readonly fixedBuffer: GPUBuffer;
   readonly fixedCount: number;
@@ -39,9 +38,11 @@ export class GpuOperator {
     this.device = device;
     this.nDof = mesh.nDof;
     this.nElem = mesh.nElem;
-    this.pipelines = createApplyPipelines(device);
+    // The element matrix is a WGSL `const`, not a storage binding: it is the
+    // same 576 numbers for every element, so compiling it in removes a binding
+    // and lets the inner loop constant-fold.
+    this.pipelines = createApplyPipelines(device, Float32Array.from(ke));
     this.edofBuffer = createStorage(device, Uint32Array.from(mesh.edof), "edof");
-    this.keBuffer = createStorage(device, Float32Array.from(ke), "ke");
     this.factorsBuffer = createStorage(device, new Float32Array(mesh.nElem).fill(1), "factors");
     this.uBuffer = createStorage(device, new Float32Array(mesh.nDof), "u", GPUBufferUsage.COPY_SRC);
     this.yBuffer = createStorage(device, new Float32Array(mesh.nDof), "y", GPUBufferUsage.COPY_SRC);
@@ -122,7 +123,6 @@ export class GpuOperator {
           { binding: 2, resource: { buffer: this.factorsBuffer } },
           { binding: 3, resource: { buffer: u } },
           { binding: 4, resource: { buffer: this.partialBuffer } },
-          { binding: 5, resource: { buffer: this.keBuffer } },
         ],
       });
       this.computeGroups.set(u, computeGroup);
@@ -171,7 +171,6 @@ export class GpuOperator {
     this.reduceGroups.clear();
     for (const buffer of [
       this.edofBuffer,
-      this.keBuffer,
       this.factorsBuffer,
       this.uBuffer,
       this.yBuffer,
