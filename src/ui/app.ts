@@ -10,6 +10,7 @@ import { el } from "./dom.ts";
 import { formatBytes } from "./format.ts";
 import { createViewer, type Viewer } from "./viewer.ts";
 import { PROBLEMS, problemById, quickGridIndex, type ProblemSpec } from "./problems.ts";
+import { decodeInputs, encodeInputs } from "./permalink.ts";
 import { hex8Ke } from "../core/hex8.ts";
 import { GpuOperator } from "../gpu/operator.ts";
 import { optimizeGpu, type GpuSimpResult } from "../gpu/simp.ts";
@@ -40,9 +41,14 @@ export interface DesignApp {
   run(): Promise<DesignRun>;
   /** Downloads the current design as binary STL; returns the bytes written. */
   download(): Uint8Array | null;
+  /** Query-string form of the current inputs, for a shareable link. */
+  permalink(): string;
+  /** Applies a query-string form at boot. Unknown or invalid keys are ignored. */
+  applyPermalink(params: URLSearchParams): void;
 }
 
 export interface DesignRun {
+  problem: string;
   grid: [number, number, number];
   iterations: number;
   compliance: number;
@@ -387,6 +393,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
 
       const fieldVolume = result.density.reduce((a, b) => a + b, 0) * problem.h ** 3;
       const runResult: DesignRun = {
+        problem: spec.id,
         grid: [grid.nx, grid.ny, grid.nz],
         iterations: result.iterations,
         compliance: result.compliance,
@@ -401,6 +408,15 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         path: device ? "gpu" : "cpu",
       };
       lastRun = runResult;
+      // The address bar follows the inputs that produced this design, so the
+      // link in the bar is always shareable without a "copy link" button.
+      const share = new URLSearchParams(permalink().slice(1));
+      const next = new URLSearchParams(location.search);
+      for (const key of ["problem", "grid", "iters", "volfrac", "proj", "passive", "sym"]) {
+        next.delete(key);
+      }
+      for (const [key, value] of share) next.set(key, value);
+      history.replaceState(null, "", `?${next.toString()}${location.hash}`);
       logEvent("run:done", {
         path: runResult.path,
         grid: runResult.grid,
@@ -491,6 +507,46 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       voxelMm: mm,
     });
     return bytes;
+  }
+
+  function permalink(): string {
+    const spec = currentSpec();
+    const grid = spec.grids[Number(gridSelect.value)] ?? spec.grids[0]!;
+    return encodeInputs({
+      problem: spec.id,
+      grid,
+      iters: Number(iterationsInput.value) || 72,
+      volfrac: Number(volfracInput.value) || spec.defaultVolfrac,
+      proj: projectInput.checked,
+      passive: passiveSelect.value,
+      symmetry: symmetryInputs.filter(({ input }) => input.checked).map(({ axis }) => axis),
+    });
+  }
+
+  function applyPermalink(params: URLSearchParams): void {
+    const decoded = decodeInputs(params);
+    if (decoded.problem && PROBLEMS.some((p) => p.id === decoded.problem)) {
+      problemSelect.value = decoded.problem;
+    }
+    const spec = currentSpec();
+    volfracInput.value = String(spec.defaultVolfrac);
+    rebuildGrids();
+    if (decoded.grid) {
+      const index = spec.grids.findIndex(
+        (g) => g.nx === decoded.grid!.nx && g.ny === decoded.grid!.ny && g.nz === decoded.grid!.nz,
+      );
+      if (index >= 0) gridSelect.value = String(index);
+    }
+    if (decoded.iters !== undefined) iterationsInput.value = String(decoded.iters);
+    if (decoded.volfrac !== undefined) volfracInput.value = String(decoded.volfrac);
+    if (decoded.proj !== undefined) projectInput.checked = decoded.proj;
+    if (decoded.passive !== undefined && PASSIVE_PRESETS.some((p) => p.id === decoded.passive)) {
+      passiveSelect.value = decoded.passive;
+    }
+    if (decoded.symmetry !== undefined) {
+      for (const { axis, input } of symmetryInputs) input.checked = decoded.symmetry.includes(axis);
+    }
+    refreshPassiveNote();
   }
 
   /** Describes the current problem and preset against the current grid and target. */
@@ -612,5 +668,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     },
     run,
     download,
+    permalink,
+    applyPermalink,
   };
 }

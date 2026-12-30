@@ -20,6 +20,13 @@ short human history.
   preset selector when the problem carries its own mask. The CPU fallback picks
   the smallest registered grid (`quickGridIndex`), not "the last one". The
   cantilever stays the default and the e2e gate case.
+- **Shareable links (item 21).** `src/ui/permalink.ts` encodes the inputs as
+  `?problem=&grid=&iters=&volfrac=&proj=&passive=&sym=` and decodes them
+  forgivingly (unknown problem, unregistered grid, bad number or unknown preset
+  is dropped rather than failing to boot; values clamp to the inputs' limits).
+  The app applies the query at mount, rewrites the address bar after each run
+  so the link always matches the design on screen, and leaves `?nogpu` alone.
+  Ten tests cover round-trip, clamping, and garbage.
 - **STL export units (item 20).** The optimizer is unitless (`h = 1`); the
   viewer now has a voxel-size field and a millimetre / centimetre / inch
   selector. The scale is applied at STL export (`toBinaryStl` gained an

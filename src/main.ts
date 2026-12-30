@@ -386,6 +386,10 @@ function mountDesign(device: GPUDevice | null, capacity?: Capacity): DesignApp {
   const host = document.getElementById("design-host")!;
   const design = createDesignApp(device, capacity);
   host.replaceChildren(design.element);
+  // A shared link carries the inputs; apply them before the user sees the card.
+  // `run()` rewrites the address bar after a run so "copy link" always means the
+  // design on screen. The ?nogpu flag is left alone.
+  design.applyPermalink(new URLSearchParams(location.search));
   if (debug.__neravox) {
     debug.__neravox.app = design;
     debug.__neravox.run = () => design.run();
