@@ -10,8 +10,10 @@ in [`RESULTS.md`](RESULTS.md).
 |----|-----------------|--------|------------------------|
 | **V-cycle symmetry / SPD** | Not proven; measured ~1% Euclidean / ~5% A-inner asymmetry at 8³ | PCG-MG convergence is **empirical**, not guaranteed by CG theory | No symmetric or SPD preconditioner is claimed anywhere in these docs. See [`METHOD.md`](METHOD.md) |
 | **G4.5** GPU hierarchy | Deferred, out of scope | No GPU multigrid. The app runs GPU Jacobi-PCG; the CPU hierarchy is validated in `src/solver` only | Deliberate scope choice; see [`gates/milestone-4.md`](gates/milestone-4.md) |
-| **G3.5** second GPU | Not run; hardware unavailable | Cross-vendor coverage is limited to the one tested device (AMD RDNA-2) | Run `npm run probe` / `npm run e2e` on a second device when one exists |
+| **G3.5** second GPU | Not run; hardware unavailable | Cross-vendor coverage is limited to the one tested device (AMD RDNA-2) | Run `npm run probe` / `npm run e2e` on a second device when one exists. SwiftShader runs the parity gates in CI (D1, 2026-12-30) but is a software adapter and does not close G3.5 |
 | **G6.5** physical print | **Not tested**; no printer in this environment | Watertightness is verified in software; actual printability is not | Protocol + STLs in [`PHYSICAL.md`](PHYSICAL.md) and `bench/stl/` |
+| **G6.1 held-out provenance** | Records are attributed to commit `23110f3`; the 0.3.0 re-measurement has not been run since the numerics changes | The held-out numbers describe the 0.2.0 pipeline, not necessarily 0.3.0 | Symmetry and MG are off in held-out, so the trajectory should be unchanged; re-run `npm run m6:heldout` at 0.3.0 and record a dated amendment |
+| **Capacity model** | Corrected 2026-12-30 (0.3.0): the 0.2.0 model under-counted the working set (12 B/element vs the real 380 B/element and a 96 B/element largest buffer) | The old `178.9M elements` figure was wrong; grids the device cannot hold were offered in the UI | Fixed: `deriveCapacity` now derives from the shipped buffers, `gridFit()` refuses grids that do not fit, drift-guard test in `tests/unit/device.test.ts`; D13 amended in [`DESIGN.md`](DESIGN.md) |
 
 ## Detail
 
@@ -41,3 +43,5 @@ is recorded in [`PHYSICAL.md`](PHYSICAL.md).
 | G4.5 | Implement a WebGPU prolong/restrict/smooth/coarse kernel set |
 | G3.5 | Run the probe + e2e on a second GPU vendor |
 | G6.5 | Print the bracket and fill in the `PHYSICAL.md` acceptance table |
+| G6.1 | Re-run `npm run m6:heldout` at 0.3.0; if the records match, a dated note in `gates/milestone-6.md` |
+| Capacity | Closed 2026-12-30; no further work |
