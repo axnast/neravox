@@ -18,6 +18,16 @@ short human history.
   so re-downloading with a different unit re-scales the same geometry.
   `tests/unit/export/mesh.test.ts` checks the volume scales with the cube of
   the length scale and the topology is unchanged.
+- **Passive-region presets (item 15).** `src/sim/presets.ts` adds four grid-derived
+  presets — none, solid clamp layer (`x = 0`), solid clamp + base (`z = 0`), and
+  solid clamp with a clear tip (`x = L` void) — and the UI exposes them with a
+  live note stating the exact forced solid/void fractions against the current
+  volume budget. The preset is validated with `checkPassiveVolume` before a run
+  starts (a layer is a larger fraction of a small grid), and the same mask is
+  passed to both the GPU and CPU paths. No paint editor; presets are pure
+  functions of the grid. Tests in `tests/unit/features/presets.test.ts` cover
+  the masks, fractions, feasibility, and that a forced-solid layer survives a
+  real `optimize3d` run.
 - **Viewer accessibility (item 23).** The design canvas is focusable with
   `role="img"` and an aria description; arrow keys orbit, `+`/`-` zoom, Home
   resets; `:focus-visible` matches the input outline; `prefers-reduced-motion`

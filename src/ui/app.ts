@@ -20,6 +20,13 @@ import { optimize3d } from "../fem/simp3d.ts";
 import { logEvent } from "../core/log.ts";
 import { gridFit, residentBytes, type Capacity } from "../gpu/device.ts";
 import { releaseReadbackPool } from "../gpu/buffers.ts";
+import { checkPassiveVolume } from "../sim/passive.ts";
+import {
+  PASSIVE_PRESETS,
+  passivePreset,
+  presetFractions,
+  type PassivePresetId,
+} from "../sim/presets.ts";
 
 function isAbort(cause: unknown): boolean {
   return cause instanceof Error && cause.name === "AbortError";
@@ -126,6 +133,14 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     step: "0.1",
     value: "1",
   });
+  // Passive regions are the manufacturing constraint the optimizer is allowed
+  // to respect. Presets only: each one is a pure function of the grid, so the
+  // note below can state the exact forced fractions before the run.
+  const passiveSelect = el("select", { class: "input" });
+  for (const preset of PASSIVE_PRESETS) {
+    passiveSelect.append(el("option", { value: preset.id, text: preset.label }));
+  }
+  const passiveNote = el("p", { class: "note" });
 
   const runButton = el("button", {
     type: "button",
@@ -185,6 +200,22 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       }
     }
     const grid = GRIDS[Number(gridSelect.value)]!;
+    const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
+    const passiveId = passiveSelect.value as PassivePresetId;
+    const passive = passivePreset(passiveId, grid);
+    if (passive) {
+      // The mask is grid-dependent, so a preset that was feasible at one grid
+      // can be infeasible at another (a whole layer is a bigger fraction of a
+      // small grid). Check it against the target volume before doing any work.
+      try {
+        checkPassiveVolume(passive, volfrac);
+      } catch (cause) {
+        const message = cause instanceof Error ? cause.message : String(cause);
+        error.textContent = `${message}. Raise the volume fraction or pick a smaller preset.`;
+        error.hidden = false;
+        throw new Error(message, { cause });
+      }
+    }
     if (device && capacity) {
       const fit = gridFit(grid.nx * grid.ny * grid.nz, capacity);
       if (!fit.fits) {
@@ -203,7 +234,6 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       1,
       Math.min(device ? 200 : CPU_MAX_ITERATIONS, Number(iterationsInput.value) || 72),
     );
-    const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
     const projecting = projectInput.checked;
 
     running = true;
@@ -223,6 +253,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       iterations,
       volfrac,
       projection: projecting,
+      passive: passiveId,
     });
 
     try {
@@ -270,6 +301,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         try {
           const gpu: GpuSimpResult = await optimizeGpu(device, operator, problem, iterations, {
             projection: projecting ? { iterationsPerBeta } : undefined,
+            passive,
             // Jacobi CG at full contrast needs ~850 iterations at the gate grid;
             // 2000 keeps every solve honest rather than silently truncating it.
             cgMaxIterations: 2000,
@@ -286,6 +318,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         const cpu = optimize3d(problem, {
           maxIterations: iterations,
           projection: projecting ? { iterationsPerBeta } : undefined,
+          passive,
           signal,
           onIteration: (record) => onIteration(record, 0),
         });
@@ -414,6 +447,30 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     return bytes;
   }
 
+  /** Describes the current preset against the current grid and volume target. */
+  function refreshPassiveNote(): void {
+    const grid = GRIDS[Number(gridSelect.value)]!;
+    const preset = PASSIVE_PRESETS.find((p) => p.id === passiveSelect.value) ?? PASSIVE_PRESETS[0]!;
+    const mask = passivePreset(preset.id, grid);
+    const { solid, void: empty } = presetFractions(mask);
+    if (preset.id === "none") {
+      passiveNote.textContent = preset.description;
+      return;
+    }
+    const volfrac = Math.max(0.05, Math.min(0.9, Number(volfracInput.value) || 0.3));
+    const pct = (v: number): string => `${(100 * v).toFixed(1)}%`;
+    const fits = solid <= volfrac + 1e-12 && empty <= 1 - volfrac + 1e-12;
+    passiveNote.textContent =
+      `${preset.description} Forces ${pct(solid)} solid, ${pct(empty)} void of the grid` +
+      (fits
+        ? `; within the ${pct(volfrac)} volume budget.`
+        : `; incompatible with the ${pct(volfrac)} volume budget — the run will refuse.`);
+  }
+  gridSelect.addEventListener("change", refreshPassiveNote);
+  volfracInput.addEventListener("input", refreshPassiveNote);
+  passiveSelect.addEventListener("change", refreshPassiveNote);
+  refreshPassiveNote();
+
   runButton.addEventListener("click", () => {
     void run().catch(() => undefined);
   });
@@ -447,6 +504,8 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         el("label", { class: "field" }, el("span", { text: "Grid" }), gridSelect),
         el("label", { class: "field" }, el("span", { text: "Design iterations" }), iterationsInput),
         el("label", { class: "field" }, el("span", { text: "Volume fraction" }), volfracInput),
+        el("label", { class: "field" }, el("span", { text: "Passive region" }), passiveSelect),
+        passiveNote,
         el(
           "label",
           { class: "check" },
