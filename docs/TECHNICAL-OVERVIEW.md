@@ -91,11 +91,11 @@ docs/           method, design log, roadmap, gates, benchmarks, results, physica
   full-weighting restriction; trilinear prolongation `P = 8 Rᵀ`; matrix-free
   Galerkin coarse operator `A_c = R A P`; damped-Jacobi / Chebyshev smoothers;
   fixed linear V-cycle used as a CG preconditioner. The cycle is deterministic
-  (fixed Chebyshev weights); a symmetry test in the A-inner product was
-  attempted and did not pass at the tested tolerance, so **no symmetric
-  preconditioner guarantee is claimed** — the PCG-MG evidence is empirical
-  (`G4.3`/`G4.4`). **The shipped app uses GPU Jacobi-PCG; multigrid is validated
-  in `src/solver`, not claimed in the UI.**
+  (fixed Chebyshev weights); the smoother is a polynomial in `D⁻¹K`, so it is
+  self-adjoint, and `apply` restores the identity rows on fixed DOFs, so the
+  cycle is symmetric to round-off on the whole space (2026-12-31,
+  `tests/unit/multigrid/symmetry.test.ts`). **The shipped app uses GPU
+  Jacobi-PCG; multigrid is validated in `src/solver`, not claimed in the UI.**
 - **Fixed-DOF convention:** `(K u)[d] = u[d]`, `b[d] = 0` for fixed `d`, keeping
   system SPD.
 - **Output mesh:** marching tetrahedra at iso `0.5`; shared-diagonal tetra split;

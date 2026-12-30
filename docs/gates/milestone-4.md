@@ -47,9 +47,12 @@ publish the negative result. Do not keep tuning indefinitely.
   `omegaScale=1.6`, `lambdaMin=lambdaMax/10`, per-level spectral estimate. With
   `chebyshev=0`, fallback is damped Jacobi `ω=omegaScale/lambdaMax`. **V(2,2)**
   means two pre- and two post-smoothing passes with identical scaling so the
-  cycle is linear; plain CG is used. Symmetry of the V-cycle preconditioner is
-  **not claimed**: the attempted A-inner-product test did not pass at the tested
-  tolerance. Registered gate text saying only damped Jacobi `ω=2/3` is
+  cycle is linear; plain CG is used. Symmetry of the V-cycle preconditioner was
+  **not claimed** in 0.2.0: the attempted A-inner-product test did not pass at
+  the tested tolerance. **Amended 2026-12-31 — see the amendment at the end of
+  this file** (the probe put non-zero values on fixed DOFs; on the free block
+  the cycle is symmetric to round-off and `apply` now restores the identity rows
+  on fixed DOFs). Registered gate text saying only damped Jacobi `ω=2/3` is
   superseded by current `MultigridHierarchy`.
 - **G4.3** (`coarseIters=0`, contrast field, `1e-6`, `maxIterations=500`) emits
   a 32³ baseline + large-grid pair in one `mg-bench` run on one commit and prints
@@ -203,3 +206,26 @@ publish the negative result. Do not keep tuning indefinitely.
   16→17 iterations (growth 1.0625, gate ≤ 1.5×) and G4.4 `solRel=1.528e-7`
   (gate < 1e-5); both pass. This finishes the 2026-12-06 re-run after the
   Chebyshev fix; the numbers in the earlier entries are the pre-fix record.
+- **2026-12-31 — V-cycle symmetry is a probe artefact; `apply` restores the
+  fixed identity rows.** The 0.2.0 probe (1% Euclidean / 5% A-inner at 8³)
+  evaluated `<M u, v>` with random vectors that were non-zero on fixed DOFs.
+  K is the identity on those rows, but the smoother damps them, so `<M u, v> ≠
+  <u, M v>` whenever a fixed entry is non-zero; fixed entries also leaked into
+  the free block (the 8³ free-block A-inner residual was 5.6e-11, the naive
+  full-space probe 3e-2). PCG never produces such a residual (`b` is zero on
+  fixed DOFs and K's fixed rows are the identity), so the shipped solves were
+  unaffected. `MultigridHierarchy.apply` now zeros fixed entries before the
+  cycle and writes `out[d] = r[d]` on fixed `d` after it, which makes M the
+  identity on fixed rows and symmetric on the whole space. Measured on the
+  fixed tree: free-block matrix symmetry `|M−Mᵀ|/max|M|` = 7e-16 at 4³ and
+  8e-17 at 8³ (uniform and noisy density), full-space Euclidean symmetry
+  4.6e-15 at 8³, fixed-row identity exact, `<x, Mx> > 0` on the free block;
+  new test `tests/unit/multigrid/symmetry.test.ts` (4 tests). The Chebyshev
+  weights are polynomials in `D⁻¹K`, so the smoother was already self-adjoint;
+  the asymmetry was entirely the fixed rows. No threshold changed. G4.1–G4.4
+  re-measured on the fixed tree with `npm run mg:bench -- --quick` (commit
+  `892bef3` + this change, `--quick` grids): **G4.1@32 ρ=0.1533** (gate ≤ 0.20),
+  **G4.2@16 ρ=0.4569** (≤ 0.50), **G4.3@32 16 iterations** (res 9.13e-7,
+  converged), **G4.4@16 `solRel=2.289e-7`** (MG 16 vs Jacobi 241, gate < 1e-5);
+  all pass, matching the 2026-12-06/07 record within noise. The fix is a no-op
+  for PCG because residuals are zero on fixed DOFs.

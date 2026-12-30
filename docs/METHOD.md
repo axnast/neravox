@@ -152,11 +152,13 @@ amplify the modes above its interval (measured: the 64³ V-cycle diverged at
 applies only to the Jacobi fallback: with `chebyshev=0`,
 `ω = omegaScale / λmax` (not fixed `ω=2/3`). `SMOOTHER_W=2/3` exists for
 compatibility but the shipped smoother uses the measured `λmax`. Fixed Chebyshev
-weights are linear, so the cycle is deterministic and standard PCG is used. We do
-**not** claim a proven symmetric preconditioner: a symmetry test in the A-inner
-product was attempted and did not pass at the tested tolerance, so the PCG-MG
-evidence is empirical (`G4.3`/`G4.4`). Flexible CG is not used. Default cycle is V;
-optional W exists.
+weights are linear, so the cycle is deterministic and standard PCG is used. The
+smoother is a polynomial in `D⁻¹K`, so it is self-adjoint; `apply` zeroes fixed
+entries before the cycle and restores the identity rows after it, which makes
+the V-cycle symmetric to round-off on the whole space (measured 2026-12-31,
+`tests/unit/multigrid/symmetry.test.ts`; the 0.2.0 asymmetry was a probe with
+non-zero fixed DOFs). Flexible CG is not used. Default cycle is V; optional W
+exists.
 
 `M⁻¹` is one V-cycle. Measured M4 results after the 2026-12-06 spectral fix:
 `ρ=0.1534` at `32³` and `ρ=0.1558` at `128³` uniform (gates `≤0.20`/`≤0.25`, both

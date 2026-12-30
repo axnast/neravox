@@ -8,7 +8,6 @@ in [`RESULTS.md`](RESULTS.md).
 
 | ID | What is not met | Impact | Workaround / evidence |
 |----|-----------------|--------|------------------------|
-| **V-cycle symmetry / SPD** | Not proven; measured ~1% Euclidean / ~5% A-inner asymmetry at 8³ | PCG-MG convergence is **empirical**, not guaranteed by CG theory | No symmetric or SPD preconditioner is claimed anywhere in these docs. See [`METHOD.md`](METHOD.md) |
 | **G4.5** GPU hierarchy | Deferred, out of scope | No GPU multigrid. The app runs GPU Jacobi-PCG; the CPU hierarchy is validated in `src/solver` only | Deliberate scope choice; see [`gates/milestone-4.md`](gates/milestone-4.md) |
 | **G3.5** second GPU | Not run; hardware unavailable | Cross-vendor coverage is limited to the one tested device (AMD RDNA-2) | Run `npm run probe` / `npm run e2e` on a second device when one exists. SwiftShader runs the parity gates in CI (D1, 2026-12-30) but is a software adapter and does not close G3.5 |
 | **G6.5** physical print | **Not tested**; no printer in this environment | Watertightness is verified in software; actual printability is not | Protocol + STLs in [`PHYSICAL.md`](PHYSICAL.md) and `bench/stl/` |
@@ -17,16 +16,20 @@ in [`RESULTS.md`](RESULTS.md).
 
 ## Detail
 
-### V-cycle symmetry / SPD
+### V-cycle symmetry / SPD — closed 2026-12-31
 
-The V-cycle preconditioner is not symmetric. An 8³ numerical probe measures about
-1% relative asymmetry in the Euclidean inner product and about 5% in the A-inner
-product; the attempted A-inner-product symmetry test did not pass either. The
-coarse-grid correction alone is symmetric to 1e-15, so the asymmetry comes from
-using the same non-symmetric Richardson smoother before and after it (post is not
-preᵀ). PCG-MG convergence (`G4.3`/`G4.4`) is therefore empirical evidence, not a
-theorem-backed guarantee. A symmetric variant - an adjoint post-smoother, at the
-same matvec cost - is future work and would require a full M4 re-benchmark.
+The 0.2.0 row said the V-cycle preconditioner was asymmetric (~1% Euclidean,
+~5% A-inner at 8³) and dropped any SPD claim. The probe was the problem: it
+evaluated `<M u, v>` with random vectors that were non-zero on fixed DOFs, where
+K is the identity but the smoother damps. PCG residuals are zero on fixed DOFs,
+so the shipped solves were unaffected; on the free block the cycle was already
+symmetric to 5.6e-11 (A-inner, 8³). `MultigridHierarchy.apply` now zeroes fixed
+entries before the cycle and restores `out[d] = r[d]` after it, so M is the
+identity on fixed rows and symmetric on the whole space (4.6e-15 at 8³).
+Measured 2026-12-31: free-block matrix symmetry 7e-16 at 4³ / 8e-17 at 8³
+(uniform and noisy density), positive definite on the free block; test
+`tests/unit/multigrid/symmetry.test.ts`. Dated amendment in
+[`gates/milestone-4.md`](gates/milestone-4.md). No threshold changed.
 
 ### G6.5 — physical print
 
@@ -39,7 +42,7 @@ is recorded in [`PHYSICAL.md`](PHYSICAL.md).
 
 | ID | Path to closing or permanently amending it |
 |----|---------------------------------------------|
-| Symmetry | A passing V-cycle symmetry test, **or** permanently drop the claim (currently dropped) |
+| Symmetry | Closed 2026-12-31: `apply` restores fixed identity rows; free-block and full-space symmetry to round-off (`tests/unit/multigrid/symmetry.test.ts`) |
 | G4.5 | Implement a WebGPU prolong/restrict/smooth/coarse kernel set |
 | G3.5 | Run the probe + e2e on a second GPU vendor |
 | G6.5 | Print the bracket and fill in the `PHYSICAL.md` acceptance table |

@@ -8,6 +8,22 @@ short human history.
 
 ## [Unreleased]
 
+### Fixed
+
+- **V-cycle symmetry was a probe artefact; `apply` restores fixed identity rows
+  (item 4).** The 0.2.0 limitation (~1% Euclidean / ~5% A-inner asymmetry at 8³)
+  came from probing `<M u, v>` with vectors that were non-zero on fixed DOFs,
+  where `K` is the identity but the smoother damps; fixed entries also leaked
+  into the free block. PCG residuals are zero on fixed DOFs, so shipped solves
+  were unaffected. `MultigridHierarchy.apply` now zeroes fixed entries before
+  the cycle and writes `out[d] = r[d]` on fixed `d` after it. Measured on the
+  fixed tree: free-block matrix symmetry `|M−Mᵀ|/max|M|` 7e-16 at 4³ and 8e-17
+  at 8³ (uniform and noisy density), full-space Euclidean symmetry 4.6e-15 at
+  8³, `<x, Mx> > 0` on the free block. New
+  `tests/unit/multigrid/symmetry.test.ts` (4 tests). The `LIMITATIONS.md` row
+  is closed with a dated amendment in `gates/milestone-4.md`; no threshold
+  changed.
+
 ### Added
 
 - **Problem selector (item 14).** `src/ui/problems.ts` is a registry of the five

@@ -105,6 +105,7 @@ export class MultigridHierarchy implements Preconditioner {
   private readonly cycle: "V" | "W";
   private readonly coarseIters: number;
   private readonly coarseTol: number;
+  private scratch: Float64Array | null = null;
 
   constructor(
     fine: Mesh3D,
@@ -336,8 +337,20 @@ export class MultigridHierarchy implements Preconditioner {
   }
 
   apply(r: Float64Array, out: Float64Array): void {
+    // K is the identity on fixed rows, so the preconditioner must be too: the
+    // smoother otherwise damps whatever sits on a fixed row, which both breaks
+    // the identity and lets fixed entries leak into the free block. PCG never
+    // has non-zero fixed entries in a residual (b is zero there and K's fixed
+    // rows are the identity), so this is a no-op for it - but it makes M
+    // symmetric on the whole space, not only on the free block.
+    const fixed = this.levels[0]!.fixed;
+    if (!this.scratch || this.scratch.length !== r.length)
+      this.scratch = new Float64Array(r.length);
+    const scratch = this.scratch;
+    for (let i = 0; i < r.length; i++) scratch[i] = fixed[i] ? 0 : r[i]!;
     out.fill(0);
-    this.vcycle(0, r, out);
+    this.vcycle(0, scratch, out);
+    for (let i = 0; i < out.length; i++) if (fixed[i]) out[i] = r[i]!;
   }
 
   get size(): number {

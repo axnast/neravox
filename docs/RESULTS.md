@@ -679,7 +679,10 @@ registered 2026-12-04 row is kept.
 ## Still open after 0.2.0
 
 - G3.5 second GPU; G4.5 GPU hierarchy; G6.5 physical print (unchanged).
-- V-cycle symmetry / SPD (unchanged: still empirical).
+- V-cycle symmetry / SPD — closed 2026-12-31: the 0.2.0 asymmetry was a probe
+  with non-zero fixed DOFs; `apply` restores the fixed identity rows and the
+  cycle is symmetric to round-off on the free block and the whole space
+  (`tests/unit/multigrid/symmetry.test.ts`).
 - Multi-load is in the model, not in the UI (B4 deferred).
 - β continuation is a fixed schedule, now stated as such in
   `docs/TECHNICAL-OVERVIEW.md` (B2 resolved by documenting the code, not by
