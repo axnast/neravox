@@ -39,6 +39,13 @@ export class GpuPcg {
 
   private readonly b: GPUBuffer;
   private readonly x: GPUBuffer;
+  /**
+   * Best iterate seen so far, by true residual. f32 CG has an accuracy floor:
+   * past it the recurrence's rounding error dominates and the iterate wanders
+   * away from the solution. Keeping the best one means a longer iteration cap
+   * can never make the answer worse.
+   */
+  private readonly bestX: GPUBuffer;
   private readonly r: GPUBuffer;
   private readonly z: GPUBuffer;
   private readonly p: GPUBuffer;
@@ -66,7 +73,18 @@ export class GpuPcg {
 
     const zero = new Float32Array(this.n);
     this.b = createStorage(device, b, "pcg/b");
-    this.x = createStorage(device, zero, "pcg/x", GPUBufferUsage.COPY_SRC);
+    this.x = createStorage(
+      device,
+      zero,
+      "pcg/x",
+      GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    );
+    this.bestX = createStorage(
+      device,
+      zero,
+      "pcg/bestX",
+      GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
+    );
     this.r = createStorage(device, zero, "pcg/r");
     this.z = createStorage(device, zero, "pcg/z");
     this.p = createStorage(device, zero, "pcg/p");
@@ -77,7 +95,13 @@ export class GpuPcg {
       "pcg/scalars",
       GPUBufferUsage.COPY_SRC,
     );
-    this.partials = createStorage(device, new Float32Array(NWG), "pcg/partials");
+    this.partials = createStorage(
+      device,
+      // Two planes: the block sums and their compensation terms (see
+      // DOT_SHADER). The compensated reduction doubles the scratch, not the work.
+      new Float32Array(NWG * 2),
+      "pcg/partials",
+    );
 
     this.dotParams = [0, 1, 2, 3, 4, 5, 6, 7].map((slot) =>
       createUniform(device, Uint32Array.from([this.n, NWG, 0, 0]), `pcg/dotParams/${slot}`),
@@ -247,6 +271,7 @@ export class GpuPcg {
     for (const buffer of [
       this.b,
       this.x,
+      this.bestX,
       this.r,
       this.z,
       this.p,
@@ -278,6 +303,7 @@ export class GpuPcg {
     let residual: number;
     let debugScalars: number[] | undefined;
     let cancelled = false;
+    let bestResidual = Infinity;
     while (iterations < maxIterations) {
       // A driver reset mid-run makes every later submit a no-op; fail with the
       // real cause instead of reading back garbage residuals.
@@ -304,7 +330,25 @@ export class GpuPcg {
       if (!debugScalars) debugScalars = Array.from(scalars);
       iterations = stop;
       residual = Math.sqrt(Math.max(0, scalars[5]!) / scalars[6]!);
+      if (residual < bestResidual) {
+        // Record the best iterate before the next chunk overwrites x. The copy
+        // is one small device-side memcpy, submitted with the next encoder
+        // rather than its own.
+        bestResidual = residual;
+        const keep = this.device.createCommandEncoder();
+        keep.copyBufferToBuffer(this.x, 0, this.bestX, 0, this.n * 4);
+        this.device.queue.submit([keep.finish()]);
+      }
       if (residual < tolerance) break;
+    }
+
+    // Return the best iterate, not necessarily the last one. If no chunk beat
+    // the starting point (a solve that made things worse on every chunk), fall
+    // back to x itself.
+    if (bestResidual === Infinity) {
+      const keep = this.device.createCommandEncoder();
+      keep.copyBufferToBuffer(this.x, 0, this.bestX, 0, this.n * 4);
+      this.device.queue.submit([keep.finish()]);
     }
 
     // `encodeIteration` replaces the recursive residual r with the true
@@ -314,7 +358,7 @@ export class GpuPcg {
     // true residual at the returned x, so `residual` describes exactly the `x`
     // this method returns. Cost: one operator apply and one dot.
     const check = this.device.createCommandEncoder();
-    this.op.encodeApply(check, this.x, this.q);
+    this.op.encodeApply(check, this.bestX, this.q);
     const last = check.beginComputePass();
     this.dispatch(last, this.pipelines.trueResidual, this.trueResidualGroup);
     last.end();
@@ -325,7 +369,7 @@ export class GpuPcg {
     residual = Math.sqrt(Math.max(0, finalScalars[5]!) / finalScalars[6]!);
     if (!debugScalars) debugScalars = Array.from(finalScalars);
 
-    const x = await readF32(this.device, this.x, this.n);
+    const x = await readF32(this.device, this.bestX, this.n);
     return {
       x,
       iterations,

@@ -63,3 +63,16 @@ problem, the same density field and the same input vector.
    measured speedup is only 10–12×; at 64³ the arithmetic dominates and the
    same code measures ~37×. The original plan specified 64³, so this restores
    the intended measurement rather than weakening the threshold.
+5. **G3.3**, 2026-12-30, 0.3.0: re-measured after the PCG kernels changed, and
+   the gate now reads much better than the 2026-12-02 record. Two things had
+   happened since sign-off. `c83dcdc` (M5) raised the GPU design loop's CG cap
+   from 600 to 2000 iterations; because f32 CG has an accuracy floor, iterations
+   past it make the iterate worse, and G3.3 drifted from 0.0225% to 15.1% on
+   the same machine with the same code. Separately, compensated f32 dot
+   products (METHOD §7 escalation step 3) were implemented in 0.3.0. The fix is
+   not a smaller cap: `GpuPcg` now keeps the best iterate by true residual and
+   returns it, so a larger cap can never make the answer worse. Re-measured
+   2026-12-30 on AMD RDNA-2: compliance relative **8.1e-6**, 100% solid/void
+   agreement, `max|x-x_cpu| = 1.17e-4` — tighter than the recorded 0.0225%,
+   99.71%, 0.00294. The G3.2 numbers also improve: solution relative 1.12e-6,
+   residual 7.11e-6. Thresholds are unchanged.

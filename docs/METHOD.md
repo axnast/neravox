@@ -239,7 +239,11 @@ Risks and the plan, in escalation order:
 3. If CG stalls above 1e-5 relative residual at high contrast, add compensated
    (double-float) accumulation to the two dot products only. They are ~1/500 of the
    flops, so this is nearly free, and it is the single highest-leverage precision
-   fix available.
+   fix available. *(Shipped in 0.3.0: Neumaier running compensation in the dot
+   kernels plus Knuth two-sum in the cross-workgroup merge. On a 2²⁰-term sum whose
+   naive f32 accumulator stalls at ~512, the compensated dot lands at 4.7e-8
+   relative. `GpuPcg` also now returns the best iterate by true residual, so
+   iterations past the f32 floor cannot make the answer worse.)*
 4. Defect correction (f32 V-cycle, f64-emulated residual correction) only if 3
    fails. This drags in a second solver path and is the last resort.
 

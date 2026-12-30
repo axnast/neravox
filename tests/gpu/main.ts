@@ -9,6 +9,8 @@ import { GpuPcg } from "../../src/gpu/cg.ts";
 import { pcg } from "../../src/solver/cg.ts";
 import { optimize3d } from "../../src/fem/simp3d.ts";
 import { optimizeGpu } from "../../src/gpu/simp.ts";
+import { createPcgPipelines } from "../../src/gpu/pipelines/pcg.ts";
+import { createStorage, createUniform, readF32 } from "../../src/gpu/buffers.ts";
 
 interface GpuResult {
   ok: boolean;
@@ -20,6 +22,8 @@ interface GpuResult {
   /** True when the 64³ matvec timing (G3.4) was skipped. */
   timingSkipped?: boolean;
   matvec?: { relative: number; cpuMs: number; gpuMs: number; speedup: number; elements: number };
+  dot?: { value: number; expected: number; relative: number };
+  repeated?: Array<{ run: number; relative: number; residual: number; iterations: number }>;
   solve?: {
     relative: number;
     residual: number;
@@ -27,7 +31,15 @@ interface GpuResult {
     cpuResidual: number;
     debugScalars?: number[];
   };
-  design?: { relative: number; solidVoidAgree: number; maxDelta: number; cpu: number; gpu: number };
+  design?: {
+    relative: number;
+    solidVoidAgree: number;
+    maxDelta: number;
+    cpu: number;
+    gpu: number;
+    /** Per-iteration compliance delta vs the CPU trajectory, for divergence hunts. */
+    trajectory?: Array<{ iteration: number; complianceRel: number; cg: number }>;
+  };
   second?: {
     adapter: string;
     matvecRelative: number;
@@ -93,6 +105,56 @@ async function run(): Promise<GpuResult> {
   const actual = await gpu.apply(u);
   const matvecRelative = relative(actual, expected);
 
+  // --- compensated dot: a long sum whose f32 terms cannot be added naively --
+  // 1,048,576 terms of 1e-3 each: the true sum is 1048.576, and a plain f32
+  // accumulator stalls around 512 because the running sum's ULP outgrows the
+  // addend. The compensated kernel should land within 1e-5 relative.
+  const dotN = 1 << 20;
+  const dotA = createStorage(device, new Float32Array(dotN).fill(1e-3), "dot/a");
+  const dotB = createStorage(device, new Float32Array(dotN).fill(1), "dot/b");
+  const dotPartials = createStorage(device, new Float32Array(128), "dot/partials");
+  const dotScalars = createStorage(
+    device,
+    new Float32Array(8),
+    "dot/scalars",
+    GPUBufferUsage.COPY_SRC,
+  );
+  const dotPipelines = createPcgPipelines(device);
+  const dotParams = createUniform(device, Uint32Array.from([dotN, 64, 0, 0]), "dot/params");
+  const finParams = createUniform(device, Uint32Array.from([64, 0, 0, 0]), "dot/fin");
+  const dotGroup = device.createBindGroup({
+    layout: dotPipelines.dot.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: dotParams } },
+      { binding: 1, resource: { buffer: dotA } },
+      { binding: 2, resource: { buffer: dotB } },
+      { binding: 3, resource: { buffer: dotPartials } },
+    ],
+  });
+  const finGroup = device.createBindGroup({
+    layout: dotPipelines.finalize.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: finParams } },
+      { binding: 1, resource: { buffer: dotPartials } },
+      { binding: 2, resource: { buffer: dotScalars } },
+    ],
+  });
+  const dotEnc = device.createCommandEncoder();
+  const dp = dotEnc.beginComputePass();
+  dp.setPipeline(dotPipelines.dot);
+  dp.setBindGroup(0, dotGroup);
+  dp.dispatchWorkgroups(64);
+  dp.end();
+  const fp = dotEnc.beginComputePass();
+  fp.setPipeline(dotPipelines.finalize);
+  fp.setBindGroup(0, finGroup);
+  fp.dispatchWorkgroups(1);
+  fp.end();
+  device.queue.submit([dotEnc.finish()]);
+  const dotValue = (await readF32(device, dotScalars, 1))[0]!;
+  const dotExpected = dotN * 1e-3;
+  const dotRelative = Math.abs(dotValue - dotExpected) / dotExpected;
+
   // --- G3.4: timing at 64^3, before the long PCG runs perturb the clocks ----
   let cpuMs = 0;
   let gpuMs = 0;
@@ -144,6 +206,26 @@ async function run(): Promise<GpuResult> {
     debugScalars: gpuSolve.debugScalars,
   };
 
+  // --- repeated solves on one solver ----------------------------------------
+  // The design loop calls `solve` 20 times on the same `GpuPcg` with the same
+  // matrix. A solver that is correct once and wrong the third time is a
+  // regression that G3.2 alone cannot see.
+  const repeated: Array<{ run: number; relative: number; residual: number; iterations: number }> =
+    [];
+  {
+    const repeat = new GpuPcg(device, gpu, Float32Array.from(p.loads));
+    for (let run = 1; run <= 4; run++) {
+      const result = await repeat.solve({ tolerance: 1e-6, maxIterations: 1000 });
+      repeated.push({
+        run,
+        relative: relative(result.x, cpuSolve.x),
+        residual: result.residual,
+        iterations: result.iterations,
+      });
+    }
+    repeat.destroy();
+  }
+
   // --- G3.3: end-to-end design parity ---------------------------------------
   const designProblem = cantilever3D(16, 8, 8, 0.3);
   const cpuDesign = optimize3d(designProblem, { maxIterations: 20 });
@@ -155,7 +237,30 @@ async function run(): Promise<GpuResult> {
     designProblem.Emin,
     designProblem.penal,
   );
-  const gpuDesign = await optimizeGpu(device, designOp, designProblem, 20);
+  // Trace the trajectory: when the two paths diverge, the first iteration
+  // where compliance or change differs is the one to look at, and a single
+  // final number cannot tell you that.
+  const gpuHistory: Array<{ iteration: number; compliance: number; change: number; cg: number }> =
+    [];
+  const gpuDesign = await optimizeGpu(device, designOp, designProblem, 20, {
+    onIteration: (record, cg) => {
+      gpuHistory.push({
+        iteration: record.iteration,
+        compliance: record.compliance,
+        change: record.change,
+        cg,
+      });
+    },
+  });
+  const trajectoryDelta = cpuDesign.history.map((record, index) => {
+    const gpuRecord = gpuHistory[index];
+    if (!gpuRecord) return { iteration: record.iteration, complianceRel: NaN, cg: 0 };
+    return {
+      iteration: record.iteration,
+      complianceRel: Math.abs(gpuRecord.compliance / record.compliance - 1),
+      cg: gpuRecord.cg,
+    };
+  });
   let disagree = 0;
   let maxDelta = 0;
   for (let i = 0; i < cpuDesign.density.length; i++) {
@@ -170,6 +275,7 @@ async function run(): Promise<GpuResult> {
     maxDelta,
     cpu: cpuDesign.compliance,
     gpu: gpuDesign.compliance,
+    trajectory: trajectoryDelta,
   };
 
   // --- G3.5: a second real adapter, if this machine exposes one --------------
@@ -197,27 +303,19 @@ async function run(): Promise<GpuResult> {
     };
   }
 
-  // On the software adapter the registered f32 gates (G3.2 residual < 1e-5,
-  // G3.3 compliance relative < 1e-3) are not the thing being tested: f32 CG
-  // stalls and a different reduction order makes a 20-iteration trajectory
-  // drift by a few tenths of a percent (the chaos probe in tests/golden
-  // measures exactly this). What the software adapter *can* prove is that the
-  // shaders compile, the operator matches the f64 reference to f32 precision,
-  // the solution vector agrees, and the design lands on the same solid/void
-  // side. That is the software smoke gate.
-  const hardwareOk =
+  // The registered gates are used unchanged on both adapters. SwiftShader is a
+  // different reduction order, but with compensated dots the parity holds
+  // there too (measured 2026-12-30: residual 5.9e-6, design relative 1.0e-5).
+  // G3.5 still requires a real second adapter; software does not close it.
+  const ok =
     matvecRelative < 1e-5 &&
+    dotRelative < 1e-5 &&
     solveInfo.relative < 1e-4 &&
     solveInfo.residual < 1e-5 &&
     designInfo.relative < 1e-3 &&
     designInfo.solidVoidAgree > 0.99;
-  const softwareOk =
-    matvecRelative < 1e-5 &&
-    solveInfo.relative < 1e-4 &&
-    designInfo.solidVoidAgree > 0.99 &&
-    designInfo.maxDelta < 0.05;
   return {
-    ok: SOFTWARE ? softwareOk : hardwareOk,
+    ok,
     adapter,
     fallback: report.isFallbackAdapter,
     software: SOFTWARE || report.isFallbackAdapter,
@@ -225,6 +323,8 @@ async function run(): Promise<GpuResult> {
     solve: solveInfo,
     design: designInfo,
     second,
+    dot: { value: dotValue, expected: dotExpected, relative: dotRelative },
+    repeated,
     matvec: timingSkipped
       ? undefined
       : {

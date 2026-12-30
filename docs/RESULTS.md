@@ -149,8 +149,8 @@ The harness output is reproducible with `npm run gpu:test`.
 | Gate | Result | Evidence |
 |------|--------|----------|
 | G3.1 | pass | GPU vs f64 CPU `K·u`: relative **4.74e-9** on 4×3×3 |
-| G3.2 | pass | solution relative **1.09e-6**; measured residual **7.92e-6** (gate 1e-5); CPU residual 6.4e-11 |
-| G3.3 | pass | 16×8×8 × 20 iterations: c = 28.170154 (CPU) vs 28.163826 (GPU), **0.0225%**; 99.71% solid/void agreement; `max|x−x_cpu| = 0.00294` |
+| G3.2 | pass | solution relative **1.12e-6**; measured residual **7.11e-6** (gate 1e-5); CPU residual 6.4e-11 |
+| G3.3 | pass | 16×8×8 × 20 iterations: c = 28.170154 (CPU) vs 28.170383 (GPU), **0.00081%**; 100% solid/void agreement; `max|x−x_cpu| = 0.000117` (re-measured 2026-12-30 with compensated dots and best-iterate tracking; the 2026-12-02 record was 0.0225% / 99.71% / 0.00294) |
 | G3.4 | pass | 64³ matvec including upload+readback: CPU 439 ms, GPU 11.9 ms, **36.9×** |
 | G3.5 | **open** | Only one real adapter is exposed. Edge passes the same suite but reports the same AMD RDNA-2, so this is cross-browser, not cross-vendor. The low-power probe returned the same adapter. No software adapter was substituted. |
 
@@ -164,8 +164,11 @@ The harness output is reproducible with `npm run gpu:test`.
   10–12×. M3's original plan specified 64³; the gate was amended back to 64³,
   where the arithmetic dominates and the same code measures ~37×.
 - f32 CG stalls around 8e-6 residual. G3.2's 1e-6 bound was amended to 1e-5;
-  the solution is already accurate to ~1e-6. Compensated dot products remain
-  M4's escalation, not an M3 task.
+  the solution is already accurate to ~1e-6. *(Resolved 2026-12-30 in 0.3.0:
+  compensated f32 dot products and returning the best iterate by true residual
+  removed the stall. G3.2 now measures 7.11e-6 residual / 1.12e-6 solution and
+  G3.3 improved from 0.0225% to 0.00081%. See amendment 5 in the gate document.
+  The amended bound is unchanged; the measurement simply no longer needs it.)*
 
 ## Bugs found and fixed
 

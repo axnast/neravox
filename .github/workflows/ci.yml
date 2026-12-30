@@ -66,9 +66,9 @@ jobs:
 
   # D1: SwiftShader WebGPU in CI. Chrome's software adapter compiles and runs
   # the shipped compute shaders, so the GPU parity gates can gate every PR.
-  # It is a smoke gate, not a benchmark: G3.4 timing is skipped and the f32
-  # stall-level gates are relaxed (see tests/gpu/main.ts). The job has its own
-  # timeout because software emulation of a 16x8x8 design takes minutes.
+  # It is a smoke gate, not a benchmark: G3.4 timing is skipped, and software
+  # does not close G3.5. The job has its own timeout because software emulation
+  # of a 16x8x8 design takes minutes.
   gpu-parity:
     runs-on: ubuntu-latest
     timeout-minutes: 20
