@@ -84,7 +84,9 @@ docs/           method, design log, roadmap, gates, benchmarks, results, physica
   Jacobi preconditioner `M = diag(K)`, recomputed once per design iteration.
   Residual criterion `‖r‖ / ‖b‖ < tol`. **True residual** `b − K u` is
   recomputed every 25 iterations and reported; recursive residual drift is not
-  trusted. `worstResidual` records worst observed true residual.
+  trusted. `worstResidual` is the largest true residual `b − Kx` measured at the
+  returned `x` over the design iterations (0.2.0 computes it at the returned `x`
+  rather than from the recursive recurrence).
 - **Multigrid:** separate CPU geometric hierarchy. 2:1 coarsening to `2³`;
   full-weighting restriction; trilinear prolongation `P = 8 Rᵀ`; matrix-free
   Galerkin coarse operator `A_c = R A P`; damped-Jacobi / Chebyshev smoothers;

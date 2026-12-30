@@ -10,7 +10,7 @@ no server, nothing uploaded.
 
 **Live:** <https://axnast.github.io/neravox/>
 
-> **Status: milestone 6 of 6 — shipped.** The 2D reference matches an independent
+> **Status: v0.3.0 (in progress) — milestone 6 of 6 shipped.** The 2D reference matches an independent
 > Python port to ~1e-11; the 3D matrix-free PCG matches a dense reference, beam
 > theory and mesh refinement; the WebGPU operator and device-side PCG match the
 > CPU and run ~37× faster at 64³. The app runs a 32×16×16 cantilever end-to-end on
@@ -20,6 +20,8 @@ no server, nothing uploaded.
 > ≤ 0.49%. Open: M3's second-GPU check, G4.5's GPU hierarchy (deferred), the
 > unproven V-cycle symmetry/SPD guarantee, and the optional physical print
 > (G6.5) — protocol and STLs are in [docs/PHYSICAL.md](docs/PHYSICAL.md).
+> 0.2.0 closed the correctness-debt list; 0.3.0 is the scale-and-accuracy release —
+> see [CHANGELOG.md](CHANGELOG.md) for what has landed.
 > See [docs/TECHNICAL-OVERVIEW.md](docs/TECHNICAL-OVERVIEW.md),
 > [docs/RESULTS.md](docs/RESULTS.md), [docs/ROADMAP.md](docs/ROADMAP.md),
 > [docs/LIMITATIONS.md](docs/LIMITATIONS.md), [docs/gates](docs/gates).
@@ -113,6 +115,11 @@ npm run e2e        # G5.6: headless app run + STL download check (needs Chrome/E
 
 Each milestone has pass/fail gates written down **before** the code they judge.
 See [docs/gates](docs/gates) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
+
+| Release | Theme |
+|---------|-------|
+| 0.2.0 | correctness debt — GPU lifecycle, true residuals, capacity slots, cancellation, reduced-variable symmetry |
+| 0.3.0 | scale and accuracy — real capacity model, device-loss handling, f32 compensated dots, tiled matvec, GPU filter, UI product gaps, CI coverage |
 
 ## How it works
 

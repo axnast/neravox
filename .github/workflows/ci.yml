@@ -8,6 +8,39 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # `engines.node` declares >=20.19; test the floor, the LTS line CI
+        # already used, and current. The floor is the one that actually
+        # catches an accidental Node 22 API in shipped code.
+        node-version: [20.19, 22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run test:fast
+      - run: npm run bench:check
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        if: matrix.node-version == 22
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  # The multigrid convergence tests measure real V-cycle factors (~6 min).
+  # They run once per PR on the LTS line rather than three times in the matrix,
+  # so a regression is caught without tripling the slowest job.
+  multigrid:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -15,15 +48,18 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --audit-level=high
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm run bench:check
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
+      - run: npm run test:mg
+
+  # Coverage is measured and gated on the pure modules only. It lives in its own
+  # job because instrumentation slows the timing-sensitive tests and because a
+  # threshold failure should read as a coverage failure, not a test failure.
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          name: dist
-          path: dist
-          retention-days: 7
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage

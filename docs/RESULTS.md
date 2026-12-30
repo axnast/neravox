@@ -604,7 +604,7 @@ npm run bench               # G6.2, regenerate docs/BENCHMARKS.md
 npm run bench:check         # G6.2, validate records
 npm run build               # G6.3
 npm run e2e                 # G6.3, headless app + no-post-load-request check
-npm test                    # 22 files, 86 tests at M6 close (27 files, 118 tests at 0.2.0)
+npm test                    # 22 files, 86 tests at M6 close
 ```
 
 # Version 0.2.0 results

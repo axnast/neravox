@@ -20,6 +20,9 @@
     "audit": "npm audit --audit-level=high",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run bench:check && npm run build && npm run audit",
     "test": "vitest run",
+    "test:fast": "vitest run --project fast",
+    "test:mg": "vitest run --project mg",
+    "coverage": "vitest run --project cov --coverage",
     "test:golden": "vitest run tests/golden",
     "solve:2d": "node --experimental-strip-types --no-warnings src/labs/twoD/cli.ts",
     "solve:3d": "node --experimental-strip-types --no-warnings src/labs/threeD/cli.ts",
@@ -40,6 +43,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@vitest/coverage-v8": "^5.1.2",
     "@webgpu/types": "^0.1.40",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",

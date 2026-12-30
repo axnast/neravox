@@ -197,8 +197,11 @@ x̄ = (tanh(βη) + tanh(β(x̃ − η))) / (tanh(βη) + tanh(β(1 − η)))
 ∂x̄/∂x̃ = β (1 − tanh²(β(x̃ − η))) / (tanh(βη) + tanh(β(1 − η)))
 ```
 
-β rises 1 → 2 → 4 → 8 → 16 → 32, doubling every 20 iterations or when
-`max|x̃ − x̃_prev| < 0.01`, whichever comes first. The chain is
+β rises 1 → 2 → 4 → 8 → 16 → 32, doubling every `iterationsPerBeta` design
+iterations. There is no change-triggered step: the schedule is a pure function of
+the iteration number (`betaAt(iteration, betas, iterationsPerBeta)`), so a run is
+reproducible from its inputs alone. (An earlier draft of this section described a
+`max|x̃ − x̃_prev| < 0.01` trigger; the code never implemented one.) The chain is
 `∂c/∂x = Wᵀ (∂c/∂x̄ ⊙ ∂x̄/∂x̃)`.
 
 **Optimality criteria.**
@@ -268,7 +271,7 @@ positive-volume checks, gates the export.
 | move limit | 0.2 | |
 | OC damping | 0.5 | Exponent on `B`. |
 | `η` | 0.5 | Projection. |
-| β schedule | 1,2,4,8,16,32 | Every 20 iterations or on change < 0.01. |
+| β schedule | 1,2,4,8,16,32 | Every `iterationsPerBeta` iterations (no change trigger). |
 | volume tol | 1e-3 (λ width) / 1e-4 / 1e-6 | Relative volume gap: the bisection stops on a `1e-3` relative λ width by default; the app and M6 pass `1e-4`, G5.2 `1e-6`. |
 | CG tol | 1e-10 / 1e-4 / 1e-6 | Relative **true** residual, per path: `1e-10` is the `pcg`/`optimize3d` default, `1e-4` the shipped app and M6 held-out, `1e-6` `mg-bench`, `1e-8` the G4.2 coarse solve. |
 | CG max iterations | 2000 / 1500 / 500 | App and M6 `2000`; `optimize3d` default `1500`; `mg-bench` G4.3/G4.4 `500`. A hit here is a failure to report, not a pass. |
