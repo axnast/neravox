@@ -397,7 +397,10 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         "div",
         { class: "design-view" },
         viewer.element,
-        el("p", { class: "muted viewer-hint", text: "drag to orbit · scroll to zoom" }),
+        el("p", {
+          class: "muted viewer-hint",
+          text: "drag or arrow keys to orbit · scroll or +/- to zoom",
+        }),
       ),
       el(
         "div",

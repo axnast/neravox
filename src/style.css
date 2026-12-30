@@ -436,6 +436,11 @@ canvas.viewer:active {
   cursor: grabbing;
 }
 
+canvas.viewer:focus-visible {
+  outline: 2px solid #2d5f96;
+  outline-offset: 2px;
+}
+
 .viewer-hint {
   font-size: 0.74rem;
   font-family: var(--mono);

@@ -20,6 +20,14 @@ export function createViewer(): Viewer {
   canvas.className = "viewer";
   canvas.width = 640;
   canvas.height = 420;
+  // The canvas is the only way to inspect the design, so it has to be operable
+  // without a pointer: focusable, arrow keys orbit, +/- zooms, Home resets.
+  canvas.tabIndex = 0;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute(
+    "aria-label",
+    "Design surface. Drag or use the arrow keys to orbit, plus and minus to zoom, Home to reset the view.",
+  );
 
   let mesh: SurfaceMesh | null = null;
   let yaw = 0.7;
@@ -30,7 +38,16 @@ export function createViewer(): Viewer {
   let lastY = 0;
   let frame = 0;
 
+  // With reduced motion requested, draw synchronously instead of coalescing
+  // through requestAnimationFrame: there is no animation to smooth, and a
+  // one-frame lag on every key press reads as a stutter.
+  const reducedMotion =
+    typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const schedule = (): void => {
+    if (reducedMotion) {
+      draw();
+      return;
+    }
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
@@ -65,6 +82,43 @@ export function createViewer(): Viewer {
     },
     { passive: false },
   );
+  canvas.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? 0.25 : 0.08;
+    let handled = true;
+    switch (event.key) {
+      case "ArrowLeft":
+        yaw -= step;
+        break;
+      case "ArrowRight":
+        yaw += step;
+        break;
+      case "ArrowUp":
+        pitch = Math.max(-1.5, pitch - step);
+        break;
+      case "ArrowDown":
+        pitch = Math.min(1.5, pitch + step);
+        break;
+      case "+":
+      case "=":
+        zoom = Math.min(6, zoom * (1 + step));
+        break;
+      case "-":
+      case "_":
+        zoom = Math.max(0.25, zoom / (1 + step));
+        break;
+      case "Home":
+        yaw = 0.7;
+        pitch = 0.45;
+        zoom = 1;
+        break;
+      default:
+        handled = false;
+    }
+    if (handled) {
+      event.preventDefault();
+      schedule();
+    }
+  });
 
   function draw(): void {
     const context = canvas.getContext("2d");
