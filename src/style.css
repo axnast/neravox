@@ -482,6 +482,25 @@ canvas.viewer:focus-visible {
   height: 15px;
 }
 
+.fieldset {
+  margin: 0;
+  padding: 0.45rem 0.55rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.fieldset legend {
+  padding: 0 0.3rem;
+  font-size: 0.78rem;
+  color: var(--dim);
+}
+
+.check-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .input {
   appearance: none;
   width: 100%;

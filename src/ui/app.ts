@@ -141,6 +141,29 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     passiveSelect.append(el("option", { value: preset.id, text: preset.label }));
   }
   const passiveNote = el("p", { class: "note" });
+  // Symmetry planes: each mirrors the design variables before filtering. On
+  // this cantilever the y plane is the one that matters (the load is uniform
+  // across the face), and it halves the design variables.
+  const symmetryInputs = [
+    { axis: 0 as const, label: "x (mirror the length)" },
+    { axis: 1 as const, label: "y (mirror the width)" },
+    { axis: 2 as const, label: "z (mirror the height)" },
+  ].map(({ axis, label }) => {
+    const input = el("input", { type: "checkbox" });
+    return { axis, input, label };
+  });
+  const symmetryGroup = el(
+    "fieldset",
+    { class: "fieldset" },
+    el("legend", { text: "Symmetry planes" }),
+    el(
+      "div",
+      { class: "check-row" },
+      ...symmetryInputs.map(({ input, label }) =>
+        el("label", { class: "check" }, input, el("span", { text: label })),
+      ),
+    ),
+  );
 
   const runButton = el("button", {
     type: "button",
@@ -235,6 +258,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       Math.min(device ? 200 : CPU_MAX_ITERATIONS, Number(iterationsInput.value) || 72),
     );
     const projecting = projectInput.checked;
+    const symmetry = symmetryInputs.filter(({ input }) => input.checked).map(({ axis }) => axis);
 
     running = true;
     runButton.disabled = true;
@@ -254,6 +278,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       volfrac,
       projection: projecting,
       passive: passiveId,
+      symmetry,
     });
 
     try {
@@ -302,6 +327,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
           const gpu: GpuSimpResult = await optimizeGpu(device, operator, problem, iterations, {
             projection: projecting ? { iterationsPerBeta } : undefined,
             passive,
+            symmetry: symmetry.length > 0 ? symmetry : undefined,
             // Jacobi CG at full contrast needs ~850 iterations at the gate grid;
             // 2000 keeps every solve honest rather than silently truncating it.
             cgMaxIterations: 2000,
@@ -319,6 +345,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
           maxIterations: iterations,
           projection: projecting ? { iterationsPerBeta } : undefined,
           passive,
+          symmetry: symmetry.length > 0 ? symmetry : undefined,
           signal,
           onIteration: (record) => onIteration(record, 0),
         });
@@ -506,6 +533,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         el("label", { class: "field" }, el("span", { text: "Volume fraction" }), volfracInput),
         el("label", { class: "field" }, el("span", { text: "Passive region" }), passiveSelect),
         passiveNote,
+        symmetryGroup,
         el(
           "label",
           { class: "check" },
