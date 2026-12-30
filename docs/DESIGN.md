@@ -25,6 +25,10 @@ are 2D-specific. This is what makes it an anchor rather than a detour.
 **D5 — The optimizer is an async generator with an `AbortSignal`.** The UI, the
 benchmark harness and the tests consume the same driver, and a 128³ run stays
 cancellable. Retrofitting this later touches every loop.
+*(Amended 2026-12-30, 0.2.0: the `AbortSignal` is shipped and polled at design
+iteration boundaries and PCG chunk boundaries; the async-generator half is not.
+`optimize3d` stays synchronous and the CPU fallback would need a worker to stop
+mid-solve anyway. A generator refactor is not on the 0.2.0 roadmap.)*
 
 **D6 — Symmetry is an index map over the design vector.** Reduced variables expand
 to the full field; sensitivities collapse back by summing mirrored entries. Post-hoc

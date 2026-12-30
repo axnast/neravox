@@ -2,14 +2,15 @@ import "./style.css";
 import {
   APP_NAME,
   APP_TAGLINE,
+  APP_VERSION,
   COMMERCIAL_EMAIL,
   COMMERCIAL_MAILTO,
-  MILESTONE,
   REPO_URL,
 } from "./config";
 import { el } from "./ui/dom";
 import { formatBytes, formatCount, formatGridSide } from "./ui/format";
 import {
+  MAX_STORAGE_BINDINGS,
   describeAdapter,
   describeProbeFailure,
   probeDevice,
@@ -161,7 +162,14 @@ function renderReport(report: DeviceReport, device: GPUDevice): void {
       ["Features", report.features.length ? report.features.join(", ") : "none"],
       ["Largest storage binding", formatBytes(report.limits.maxStorageBufferBindingSize ?? 0)],
       ["Largest single buffer", formatBytes(report.limits.maxBufferSize ?? 0)],
-      ["Design-space capacity", formatGridSide(report.capacity.approxMaxGridSide)],
+      [
+        "Design-space capacity",
+        report.capacity.limitedBy === "binding-slots"
+          ? `${formatGridSide(report.capacity.approxMaxGridSide)} by bytes; ${formatGridSide(
+              Math.floor(Math.cbrt(report.capacity.approxMaxElementsBySlots)),
+            )} after the ${report.capacity.storageBindingsPerStage}-slot budget`
+          : formatGridSide(report.capacity.approxMaxGridSide),
+      ],
       [
         "Workgroup",
         `${formatCount(report.limits.maxComputeInvocationsPerWorkgroup ?? 0)} invocations`,
@@ -170,9 +178,11 @@ function renderReport(report: DeviceReport, device: GPUDevice): void {
     el(
       "p",
       { class: "note" },
-      "Capacity is a ceiling: the largest cube whose nodal field fits in one storage binding. A solve needs ",
-      el("em", { text: "four or five" }),
-      " fields that size, so the practical limit is lower. Milestone 4 targets one million elements.",
+      "Capacity is a ceiling: the largest cube whose nodal field fits in one storage binding. A CG step needs ",
+      el("em", { text: `${MAX_STORAGE_BINDINGS} fields` }),
+      " that size, and each shader stage can bind only ",
+      el("em", { text: `${report.capacity.storageBindingsPerStage || "a limited number of"}` }),
+      " storage buffers, so the practical limit is the smaller of the two numbers shown. Milestone 4 targets one million elements.",
     ),
     hello,
     el("div", { class: "actions" }, copy, save),
@@ -218,11 +228,7 @@ function shell(): HTMLElement {
       el(
         "div",
         { class: "pills" },
-        el("span", {
-          class: "pill",
-          text: `milestone ${MILESTONE.current} of ${MILESTONE.total}`,
-        }),
-        el("span", { class: "pill pill--ghost", text: MILESTONE.label }),
+        el("span", { class: "pill", text: `v${APP_VERSION}` }),
         el("a", {
           class: "pill pill--ghost",
           href: COMMERCIAL_MAILTO,
@@ -339,6 +345,7 @@ function shell(): HTMLElement {
         " · ",
         link(REPO_URL, "Source"),
       ),
+      el("p", { class: "muted", text: `${APP_NAME} v${APP_VERSION}` }),
       el(
         "p",
         { class: "muted" },

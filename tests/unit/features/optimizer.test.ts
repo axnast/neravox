@@ -32,7 +32,12 @@ describe("optimizer features", () => {
       if (mask[e] === -1) expect(result.density[e]).toBe(0);
     }
     // symmetryError only checks designable pairs; passive pairs are exact.
-    expect(symmetryError(result.density, problem.grid, [0])).toBe(0);
+    // 0.2.0: the update now runs on the reduced variable set (D6), so the
+    // mirror pair goes through an independent `expandSymmetry` and the two
+    // members can differ by a rounding bit (5.6e-17 at this grid) where the old
+    // post-hoc averaging made them bit-identical. Symmetry holds to machine
+    // precision, not by construction at the bit level.
+    expect(symmetryError(result.density, problem.grid, [0])).toBeLessThan(1e-15);
   });
 
   it("scales a load case quadratically, as compliance must", () => {

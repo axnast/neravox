@@ -8,6 +8,13 @@ Files are committed. They are small, they are the evidence behind
 [`docs/BENCHMARKS.md`](../../docs/BENCHMARKS.md), and a benchmark without one does
 not exist.
 
+`npm run bench:check` validates more than the shape. It also fails a record
+whose values contradict the documented gates: `worstResidual` above 0.5 (the
+G5.6 f32 ceiling), a `volumeFraction` that misses its `targetVolumeFraction` by
+more than 1e-4, a `volumeFraction` outside `(0, 1)`, or a `rho` above the
+smoother gate. Those numbers live in `VALUE_GATES` in `scripts/bench-report.mjs`;
+changing one is a decision that needs a dated note in `docs/RESULTS.md`.
+
 ## Common fields
 
 | Field | Type | Required | Meaning |

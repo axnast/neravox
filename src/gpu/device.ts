@@ -52,6 +52,13 @@ export interface AdapterInfo {
   description: string;
 }
 
+/**
+ * Storage buffers the busiest shader stage binds at once. `pcg/init` binds
+ * `b, diag, x, r, z, p` - six - which is more than any other stage in the
+ * shipped kernels (kapply/compute and pcg/updateX bind five).
+ */
+export const MAX_STORAGE_BINDINGS = 6;
+
 export interface Capacity {
   /** f32 values that fit in one storage-buffer binding. */
   float32PerBinding: number;
@@ -61,6 +68,19 @@ export interface Capacity {
   approxMaxGridSide: number;
   millionElementFieldBytes: number;
   millionElementFieldFits: boolean;
+  /** Storage-buffer bindings one shader stage can see (0 when unreported). */
+  storageBindingsPerStage: number;
+  /**
+   * Elements supported by the slot budget if the fields are packed: every
+   * binding may hold up to `maxStorageBufferBindingSize`, and the busiest stage
+   * binds `MAX_STORAGE_BINDINGS` of them.
+   */
+  approxMaxElementsBySlots: number;
+  /**
+   * Which limit sets the ceiling. D13 measured 8 storage buffers per stage and
+   * 4 bind groups on RDNA-2, so buffer *count* can bind before bytes do.
+   */
+  limitedBy: "binding-size" | "binding-slots" | "unknown";
 }
 
 export interface DeviceReport {
@@ -96,6 +116,15 @@ export function deriveCapacity(limits: DeviceLimits): Capacity {
   const bytes = limits.maxStorageBufferBindingSize ?? 0;
   const approxMaxElements = Math.floor(bytes / BYTES_PER_ELEMENT_FIELD);
   const million = MILLION_ELEMENTS * BYTES_PER_ELEMENT_FIELD;
+  const slots = limits.maxStorageBuffersPerShaderStage ?? 0;
+  const approxMaxElementsBySlots =
+    slots > 0 && bytes > 0
+      ? Math.floor((slots * bytes) / (BYTES_PER_ELEMENT_FIELD * MAX_STORAGE_BINDINGS))
+      : 0;
+  let limitedBy: Capacity["limitedBy"] = "unknown";
+  if (bytes > 0 && slots > 0) {
+    limitedBy = approxMaxElementsBySlots < approxMaxElements ? "binding-slots" : "binding-size";
+  }
   return {
     float32PerBinding: Math.floor(bytes / 4),
     approxMaxDof: approxMaxElements * 3,
@@ -103,6 +132,9 @@ export function deriveCapacity(limits: DeviceLimits): Capacity {
     approxMaxGridSide: Math.max(0, Math.floor(Math.cbrt(approxMaxElements))),
     millionElementFieldBytes: million,
     millionElementFieldFits: million <= bytes,
+    storageBindingsPerStage: slots,
+    approxMaxElementsBySlots,
+    limitedBy,
   };
 }
 

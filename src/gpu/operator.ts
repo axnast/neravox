@@ -161,6 +161,32 @@ export class GpuOperator {
     reducePass.end();
   }
 
+  /**
+   * Release every GPU resource this operator owns. Bind groups are dropped by
+   * clearing the caches; the buffers behind them are destroyed explicitly. The
+   * operator is unusable afterwards - create a new one for the next run.
+   */
+  destroy(): void {
+    this.computeGroups.clear();
+    this.reduceGroups.clear();
+    for (const buffer of [
+      this.edofBuffer,
+      this.keBuffer,
+      this.factorsBuffer,
+      this.uBuffer,
+      this.yBuffer,
+      this.diagBuffer,
+      this.fixedBuffer,
+      this.fixedMaskBuffer,
+      this.incidentBuffer,
+      this.partialBuffer,
+      this.computeParamBuffer,
+      this.reduceParamBuffer,
+    ]) {
+      buffer.destroy();
+    }
+  }
+
   /** Host-facing helper: upload u, dispatch, read back the result. */
   async apply(u: Float32Array): Promise<Float32Array> {
     this.device.queue.writeBuffer(this.uBuffer, 0, u as unknown as GPUAllowSharedBufferSource);

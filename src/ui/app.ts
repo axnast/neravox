@@ -18,6 +18,10 @@ import { toBinaryStl } from "../export/stl.ts";
 import { optimize3d } from "../fem/simp3d.ts";
 import { logEvent } from "../core/log.ts";
 
+function isAbort(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === "AbortError";
+}
+
 export interface DesignApp {
   readonly element: HTMLElement;
   /** Most recent completed run, or null. */
@@ -90,6 +94,13 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
     text: "Download STL",
     disabled: true,
   });
+  const cancelButton = el("button", {
+    type: "button",
+    class: "btn",
+    text: "Cancel",
+    disabled: true,
+    title: "Stop the run at the end of the current design iteration",
+  });
   const progress = el("span", { class: "pill pill--wait", text: "idle" });
   const log = el("div", { class: "runlog", "data-testid": "runlog" });
   const stats = el("dl", { class: "facts" });
@@ -98,6 +109,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
   let stl: Uint8Array | null = null;
   let lastRun: DesignRun | null = null;
   let running = false;
+  let controller: AbortController | null = null;
 
   function setStat(name: string, value: string): void {
     const existing = stats.querySelector(`[data-stat="${name}"]`);
@@ -138,7 +150,10 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
 
     running = true;
     runButton.disabled = true;
+    cancelButton.disabled = false;
     downloadButton.disabled = true;
+    controller = new AbortController();
+    const signal = controller.signal;
     error.hidden = true;
     log.replaceChildren();
     progress.textContent = "starting…";
@@ -194,19 +209,26 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
           problem.Emin,
           problem.penal,
         );
-        const gpu: GpuSimpResult = await optimizeGpu(device, operator, problem, iterations, {
-          projection: projecting ? { iterationsPerBeta } : undefined,
-          // Jacobi CG at full contrast needs ~850 iterations at the gate grid;
-          // 2000 keeps every solve honest rather than silently truncating it.
-          cgMaxIterations: 2000,
-          onIteration,
-        });
-        result = gpu;
+        try {
+          const gpu: GpuSimpResult = await optimizeGpu(device, operator, problem, iterations, {
+            projection: projecting ? { iterationsPerBeta } : undefined,
+            // Jacobi CG at full contrast needs ~850 iterations at the gate grid;
+            // 2000 keeps every solve honest rather than silently truncating it.
+            cgMaxIterations: 2000,
+            signal,
+            onIteration,
+          });
+          result = gpu;
+        } finally {
+          // The operator owns GPU buffers; the app owns the operator.
+          operator.destroy();
+        }
       } else {
         progress.textContent = "running on the CPU fallback…";
         const cpu = optimize3d(problem, {
           maxIterations: iterations,
           projection: projecting ? { iterationsPerBeta } : undefined,
+          signal,
           onIteration: (record) => onIteration(record, 0),
         });
         result = {
@@ -271,6 +293,13 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       );
       return runResult;
     } catch (cause) {
+      if (isAbort(cause)) {
+        progress.textContent = "cancelled";
+        progress.className = "pill pill--wait";
+        appendLog("cancelled by user");
+        logEvent("run:cancel", { path: device ? "gpu" : "cpu" });
+        throw cause;
+      }
       const message = cause instanceof Error ? cause.message : String(cause);
       error.textContent = message;
       error.hidden = false;
@@ -280,7 +309,9 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       throw cause;
     } finally {
       running = false;
+      controller = null;
       runButton.disabled = false;
+      cancelButton.disabled = true;
     }
   }
 
@@ -305,6 +336,12 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
 
   runButton.addEventListener("click", () => {
     void run().catch(() => undefined);
+  });
+  cancelButton.addEventListener("click", () => {
+    if (!controller) return;
+    controller.abort();
+    cancelButton.disabled = true;
+    progress.textContent = "cancelling…";
   });
   downloadButton.addEventListener("click", () => download());
 
@@ -339,7 +376,7 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
             ? "Cantilever clamped at x = 0, loaded at x = L. The objective is compliance; the constraint is volume."
             : "WebGPU is unavailable, so this build runs the CPU fallback: 16 × 8 × 8, up to 36 design iterations. The tab will be unresponsive while it solves.",
         }),
-        el("div", { class: "actions" }, runButton, downloadButton),
+        el("div", { class: "actions" }, runButton, cancelButton, downloadButton),
         stats,
         error,
         log,

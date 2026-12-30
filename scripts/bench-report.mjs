@@ -70,7 +70,7 @@ async function loadRecords() {
       problems.push(`${name}: not valid JSON (${error.message})`);
       continue;
     }
-    const issues = validate(parsed);
+    const issues = [...validate(parsed), ...valueIssues(parsed)];
     if (issues.length) {
       problems.push(...issues.map((issue) => `${name}: ${issue}`));
       continue;
@@ -104,6 +104,61 @@ function validate(record) {
       if (typeof record[key] !== "number" && typeof record[key] !== "string")
         issues.push(`solve needs "${key}"`);
     }
+  }
+  return issues;
+}
+
+/**
+ * Value gates on top of the schema check. A record can be well-formed and still
+ * say something the project would not ship: a residual above the documented
+ * f32 ceiling, a volume fraction that is not the one that was asked for, or a
+ * browser run whose CG actually failed to converge. Schema validation cannot
+ * see any of that, so it is checked here and `bench:check` fails on it.
+ *
+ * These are deliberately the same numbers the docs quote. Raising a threshold
+ * here is a decision that needs a dated note in docs/RESULTS.md, not a tweak.
+ */
+const VALUE_GATES = {
+  // G5.6: f32 Jacobi CG can stall on sharp-β design states; the record calls
+  // this a known limitation. Anything at or above 1 means the solve diverged.
+  maxWorstResidual: 0.5,
+  // The volume constraint is enforced on the projected field to 1e-4 relative
+  // (volumeTolerance); a recorded run that misses its own target by more than
+  // this is not the run the docs describe.
+  maxVolumeError: 1e-4,
+  // G4.1/G4.2 smoother convergence factors, quoted in docs/RESULTS.md.
+  maxRho: 0.25,
+};
+
+function valueIssues(record) {
+  const issues = [];
+  if (record.kind !== "solve") return issues;
+  if (typeof record.worstResidual === "number") {
+    if (!(record.worstResidual >= 0) || !Number.isFinite(record.worstResidual)) {
+      issues.push(`worstResidual is not a finite non-negative number: ${record.worstResidual}`);
+    } else if (record.worstResidual > VALUE_GATES.maxWorstResidual) {
+      issues.push(
+        `worstResidual ${record.worstResidual} exceeds the recorded f32 ceiling ` +
+          `${VALUE_GATES.maxWorstResidual} (G5.6)`,
+      );
+    }
+  }
+  if (typeof record.volumeFraction === "number") {
+    const v = record.volumeFraction;
+    if (!(v > 0 && v < 1)) {
+      issues.push(`volumeFraction ${v} is not a fraction in (0, 1)`);
+    } else if (typeof record.targetVolumeFraction === "number") {
+      const err = Math.abs(v - record.targetVolumeFraction);
+      if (err > VALUE_GATES.maxVolumeError) {
+        issues.push(
+          `volumeFraction ${v} misses its target ${record.targetVolumeFraction} ` +
+            `by ${err.toExponential(2)} (limit ${VALUE_GATES.maxVolumeError})`,
+        );
+      }
+    }
+  }
+  if (typeof record.rho === "number" && record.rho > VALUE_GATES.maxRho) {
+    issues.push(`rho ${record.rho} exceeds the smoother gate ${VALUE_GATES.maxRho}`);
   }
   return issues;
 }

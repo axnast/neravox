@@ -1,7 +1,7 @@
 {
   "name": "neravox",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Browser-native 3D topology optimization (SIMP) on WebGPU",
   "license": "SEE LICENSE IN LICENSE",
@@ -26,6 +26,7 @@
     "verify:m2": "node --experimental-strip-types --no-warnings scripts/mesh-check.mjs",
     "mesh:manufacture": "node --experimental-strip-types --no-warnings scripts/mesh-manufacture.mjs",
     "mg:bench": "node --experimental-strip-types --no-warnings scripts/mg-bench.mjs",
+    "spectral:probe": "node --experimental-strip-types --no-warnings scripts/spectral-probe.mjs",
     "m5:bench": "node --experimental-strip-types --no-warnings scripts/m5-bench.mjs",
     "m6:heldout": "node --experimental-strip-types --no-warnings scripts/m6-heldout.mjs",
     "e2e": "node --experimental-strip-types --no-warnings scripts/e2e-app.mjs",

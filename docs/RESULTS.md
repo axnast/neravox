@@ -496,6 +496,17 @@ design, so the design search survives it, but those solves were not converged an
 the app now reports the worst residual next to the result. Defect correction is
 the fix; it is the same f32 limitation recorded in M3, not a new one.
 
+**Amended 2026-12-30 (0.2.0): the reported number was not the residual of the
+returned `x`.** `GpuPcg.solve` interleaved a true-residual replacement
+(`r ← b − Kx`) every 25 iterations inside a chunk and then evaluated one more
+iteration from that replaced `r`; the scalar it tested belonged to the other
+recurrence. The number was neither the recursive residual nor the true residual
+at the returned `x`. `solve` now recomputes the true residual at `x` after the
+loop (one operator apply and one dot), so `worstResidual` describes the `x` it
+returns. The 0.228 figure is the pre-fix record's number and is not comparable;
+the design-parity evidence (0.24% from the f64 design) is unaffected. The known
+f32 limitation itself is unchanged - this is a reporting fix, not a solver fix.
+
 ## Feature notes
 1. Projection is not stable with the reference OC step: at β ≥ 16 the design
    settles into a period-2 limit cycle of amplitude equal to the move limit
@@ -593,8 +604,76 @@ npm run bench               # G6.2, regenerate docs/BENCHMARKS.md
 npm run bench:check         # G6.2, validate records
 npm run build               # G6.3
 npm run e2e                 # G6.3, headless app + no-post-load-request check
-npm test                    # 22 files, 86 tests at M6 close (24 files, 103 tests now)
+npm test                    # 22 files, 86 tests at M6 close (27 files, 118 tests at 0.2.0)
 ```
+
+# Version 0.2.0 results
+
+Correctness release on top of the shipped v1. No gate threshold changed; the
+numbers below are new measurements, not re-registrations.
+
+## C1 - the multigrid spectral estimate was the whole cost of `setDensity`
+
+`MultigridHierarchy.setDensity` ran a 60-step power iteration per level on
+every design iteration. Measured with `npm run spectral:probe`:
+
+| Grid | Levels | Cold `setDensity` (estimate) | Warm (reuse) | Redistribution (re-estimates) | Speedup |
+|---|---|---|---|---|---|
+| 32³ | 5 | 50,652 ms | **68 ms** | 48,549 ms | **744×** |
+| 64³ | 6 | 453,281 ms | **170 ms** | — | **2669×** |
+
+The weights are now reused until the density at that level moves by more than
+`SPECTRAL_REUSE_TOLERANCE = 1e-2`. A real redistribution still re-estimates:
+the 32³ probe goes from 5 to 10 estimates and pays the full 48.5 s, which is
+the intended behaviour - the saving is between iterations, not within one.
+
+The 64³ rows are a warning about what the shipped MG path actually costs: a
+single cold estimate is minutes, not seconds. That is why the app runs GPU
+Jacobi-PCG and why G4.5 was deferred; the cache makes the *incremental* case
+affordable, it does not make the first one cheap. No wall-time claim is
+attached to the app.
+
+## A2/A4 - the residual record
+
+See the 2026-12-30 amendment under G5.6. `GpuPcg.solve` now returns the true
+residual at the `x` it returns; the committed browser record's 0.228 predates
+the fix and is labelled as such.
+
+## A3 - `bench:check` gates values, not just shape
+
+`npm run bench:check` = 6 records valid, 0 problems with four value gates added
+(`worstResidual` ≤ 0.5, `|volumeFraction - targetVolumeFraction|` ≤ 1e-4,
+`volumeFraction` in (0,1), `rho` ≤ 0.25). The first draft used a fixed
+volume band of [0.25, 0.35] and correctly failed the H2 L-bracket record
+(target 0.225) - the gate was changed to compare against the record's own
+target rather than the recorded data being edited to fit the gate.
+
+## B3 - reduced-variable symmetry
+
+`ocUpdate` runs the OC bisection on one value per mirror orbit
+(`buildSymmetryMap`), collapses sensitivities with `collapseSymmetry` (sum over
+the orbit, the chain rule through `x_a = x_b = v`) and expands with
+`expandSymmetry` before filtering. This is what D6 describes; the previous
+implementation averaged a full-field step after the move limit.
+
+Consequence for the docs: symmetry now holds to machine precision
+(5.6e-17 on the 8×2×2 test) rather than bit-identically, because the two orbit
+members go through independent `expandSymmetry` writes. The assertion in
+`tests/unit/features/optimizer.test.ts` was relaxed from `=== 0` to `< 1e-15`
+with that reason recorded, not silently.
+
+The golden trajectories are unaffected: symmetry is off in every golden and
+held-out run, and `tests/golden/cantilever3d.test.ts` still reproduces the
+frozen 16×8×8 run to 1e-10.
+
+## Still open after 0.2.0
+
+- G3.5 second GPU; G4.5 GPU hierarchy; G6.5 physical print (unchanged).
+- V-cycle symmetry / SPD (unchanged: still empirical).
+- Multi-load is in the model, not in the UI (B4 deferred).
+- β continuation is a fixed schedule, now stated as such in
+  `docs/TECHNICAL-OVERVIEW.md` (B2 resolved by documenting the code, not by
+  changing it).
 
 
 

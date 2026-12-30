@@ -8,7 +8,65 @@ short human history.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-30
+
+Correctness debt: the app no longer leaks GPU resources per design iteration,
+can be cancelled, reports the residual of the design it actually returns, and
+its version comes from one place. No new features.
+
+### Fixed
+
+- **GPU lifecycle (A1).** `GpuPcg` was constructed inside the design loop, so a
+  72-iteration run allocated 72 solvers' buffers, pipelines and uniform
+  parameters and destroyed none of them. `GpuOperator` and `GpuPcg` now expose
+  `destroy()`; the solver is created once per run and destroyed in a `finally`,
+  and the app destroys the operator it owns. A fake-device test asserts every
+  buffer is destroyed and that a reused solver allocates nothing new.
+- **Reported residual was not the residual of the returned `x` (A2/A4).** The
+  true-residual replacement inside a PCG chunk was followed by one more
+  iteration, so the scalar the loop tested belonged to a different recurrence.
+  `solve` now recomputes the true residual at the returned `x` (one operator
+  apply and one dot). The 0.228 figure in the committed browser record is a
+  pre-fix number and is documented as such in `docs/RESULTS.md`; the known f32
+  CG limitation itself is unchanged.
+- **Multigrid Chebyshev estimates recomputed every iteration (C1).** The
+  60-step power iteration per level ran on every `setDensity`. The weights are
+  now reused until the density at that level moves by more than `1e-2`; a real
+  redistribution still re-estimates. New unit test covers reuse and refresh.
+- **Capacity model only counted bytes (A5).** The probe now models the
+  storage-buffer slot budget (`maxStorageBuffersPerShaderStage`, six fields in
+  the busiest stage) alongside the per-binding byte limit and reports which one
+  binds. On the recorded RDNA-2 limits (8 slots, 2 GiB) the byte limit still
+  binds; the UI says so instead of implying a fixed number of fields.
+- **Deploy was not gated on CI (A6).** `deploy.yml` now triggers on CI
+  completion and refuses to publish unless CI succeeded; a manual dispatch is
+  still allowed. The workflow checks out the exact commit CI passed on.
+- **`MILESTONE` was a second version number (B5).** Removed. The version is
+  injected from `package.json` by Vite, shown as `v0.2.0` in the hero pill and
+  the footer, and a test keeps the Node fallback in step with `package.json`.
+
+### Added
+
+- **Cancellation (B1).** `optimize3d`, `optimizeGpu` and `pcg` accept an
+  `AbortSignal`; the app shows a Cancel button that stops a run at the next
+  design iteration (or PCG chunk on the GPU) and reports "cancelled". Tests
+  cover abort-after-N, already-aborted and no-abort runs.
+- **Value gates in `bench:check` (A3).** Beyond the schema, a record now fails
+  the check if `worstResidual` exceeds 0.5 (the G5.6 ceiling), a
+  `volumeFraction` misses its `targetVolumeFraction` by more than 1e-4, a
+  `volumeFraction` is outside `(0, 1)`, or a `rho` exceeds the smoother gate.
+  Thresholds live in `VALUE_GATES` in `scripts/bench-report.mjs`.
+- **Reduced-variable symmetry (B3, D6).** `symmetry.ts` now builds an orbit map
+  (`buildSymmetryMap`, `expandSymmetry`, `collapseSymmetry`); `ocUpdate` runs
+  the bisection on one value per mirror orbit, collapses sensitivities by
+  summing mirrored entries, and expands before filtering. This is the D6 design
+  the docs already claimed. Symmetry now holds to machine precision rather
+  than bit-identically (one existing assertion relaxed from `=== 0` to
+  `< 1e-15`, with the reason recorded).
+
 ### Changed
+
+- Version 0.2.0. `CHANGELOG.md` keeps the `[Unreleased]` section at the top.
 
 - Fixed the Chebyshev smoother's spectral estimate: 60 power iterations with a
   5% margin instead of 20 with none. Power iteration converges from below and

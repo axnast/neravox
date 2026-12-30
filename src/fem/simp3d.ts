@@ -1,6 +1,7 @@
 /** 3D SIMP driver: matrix-free PCG + density filter + shared OC update. */
 
 import { hex8Ke, sparseKe } from "../core/hex8.ts";
+import { throwIfAborted } from "../core/abort.ts";
 import { MOVE_LIMIT } from "../core/constants.ts";
 import { ElementScatterOperator } from "./cpu/elementScatter.ts";
 import { StencilFilter3D } from "./filter3d.ts";
@@ -15,7 +16,7 @@ import {
   checkPassiveVolume,
   type PassiveMask,
 } from "../sim/passive.ts";
-import { applySymmetry, type Axis } from "../sim/symmetry.ts";
+import { applySymmetry, buildSymmetryMap, type Axis, type SymmetryMap } from "../sim/symmetry.ts";
 import type { IterationRecord } from "../sim/history.ts";
 
 export interface ProjectionOptions {
@@ -44,6 +45,8 @@ export interface Simp3dOptions {
   loadCases?: readonly Float64Array[];
   /** Starting design; defaults to a uniform field at `volfrac`. */
   initialDensity?: Float64Array;
+  /** Polled between design iterations; an aborted signal throws `AbortError`. */
+  signal?: AbortSignal;
   onIteration?: (record: IterationRecord, cgIterations: number) => void;
 }
 
@@ -152,6 +155,9 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
     applyPassiveDesign(x, options.passive);
   }
   if (options.symmetry) applySymmetry(x, problem.grid, options.symmetry);
+  const symmetryMap: SymmetryMap | undefined = options.symmetry
+    ? buildSymmetryMap(problem.grid, options.symmetry)
+    : undefined;
   let xFilt: Float64Array = filter.forward(x);
   let xPhys: Float64Array = xFilt;
   if (options.passive) xPhys = applyPassive(xPhys.slice(), options.passive);
@@ -166,6 +172,7 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
   let converged = false;
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
+    throwIfAborted(options.signal);
     if (options.projection) {
       const target = betaAt(iteration, betas, iterationsPerBeta);
       if (target !== beta) {
@@ -189,9 +196,13 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
       const solve = pcg(operator, load, mg ?? diag, {
         maxIterations: cgMaxIterations,
         tolerance: cgTolerance,
+        signal: options.signal,
       });
-      if (!solve.converged)
+      if (!solve.converged) {
+        // A cancelled solve returns early; that is not a CG failure.
+        throwIfAborted(options.signal);
         throw new Error(`CG failed to converge at design iteration ${iteration}`);
+      }
       cgIterations = Math.max(cgIterations, solve.iterations);
       elementEnergies(problem.mesh, sk, solve.x, ce, tmp);
     }
@@ -218,7 +229,9 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
       // undamped OC step settles into a period-2 limit cycle there.
       relaxation: projection ? 0.5 : 1,
       passive: options.passive,
-      symmetry: options.symmetry ? { grid: problem.grid, axes: options.symmetry } : undefined,
+      symmetry: options.symmetry
+        ? { grid: problem.grid, axes: options.symmetry, map: symmetryMap }
+        : undefined,
     });
     x = updated.x;
     xFilt = updated.filtered;

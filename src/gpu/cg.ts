@@ -11,6 +11,8 @@ export interface GpuPcgOptions {
   tolerance?: number;
   chunk?: number;
   trueResidualEvery?: number;
+  /** Polled at every chunk boundary; an aborted signal returns the current x. */
+  signal?: AbortSignal;
 }
 
 export interface GpuPcgResult {
@@ -23,6 +25,8 @@ export interface GpuPcgResult {
   iterations: number;
   residual: number;
   converged: boolean;
+  /** True when the run stopped at a chunk boundary because its signal aborted. */
+  cancelled?: boolean;
   debugScalars?: number[];
 }
 
@@ -232,6 +236,29 @@ export class GpuPcg {
     up.end();
   }
 
+  /**
+   * Release the vectors and uniform buffers this solver owns. The operator is
+   * caller-owned and is not touched. `solve` may be called any number of times
+   * before this; afterwards the solver is unusable.
+   */
+  destroy(): void {
+    this.dotGroups.clear();
+    for (const buffer of [
+      this.b,
+      this.x,
+      this.r,
+      this.z,
+      this.p,
+      this.q,
+      this.scalars,
+      this.partials,
+      ...this.dotParams,
+      ...this.finParams,
+    ]) {
+      buffer.destroy();
+    }
+  }
+
   async solve(options: GpuPcgOptions = {}): Promise<GpuPcgResult> {
     const maxIterations = options.maxIterations ?? 2000;
     const tolerance = options.tolerance ?? 1e-6;
@@ -247,9 +274,16 @@ export class GpuPcg {
     this.device.queue.submit([start.finish()]);
 
     let iterations = 0;
-    let residual = Infinity;
+    let residual: number;
     let debugScalars: number[] | undefined;
+    let cancelled = false;
     while (iterations < maxIterations) {
+      // The host can only interrupt between chunks: one chunk is a single
+      // command buffer, and WebGPU has no way to stop one mid-flight.
+      if (options.signal?.aborted) {
+        cancelled = true;
+        break;
+      }
       const encoder = this.device.createCommandEncoder();
       const stop = Math.min(maxIterations, iterations + chunk);
       for (let i = iterations + 1; i <= stop; i++) {
@@ -269,7 +303,31 @@ export class GpuPcg {
       if (residual < tolerance) break;
     }
 
+    // `encodeIteration` replaces the recursive residual r with the true
+    // residual b - Kx every `trueResidualEvery` iterations. The loop above then
+    // evaluates one more iteration with that replaced r, so the vector and the
+    // scalar the loop tested belong to different recurrences. Recompute the
+    // true residual at the returned x, so `residual` describes exactly the `x`
+    // this method returns. Cost: one operator apply and one dot.
+    const check = this.device.createCommandEncoder();
+    this.op.encodeApply(check, this.x, this.q);
+    const last = check.beginComputePass();
+    this.dispatch(last, this.pipelines.trueResidual, this.trueResidualGroup);
+    last.end();
+    this.encodeDot(check, this.r, this.r, 5);
+    this.device.queue.submit([check.finish()]);
+    const finalScalars = await readF32(this.device, this.scalars, 8);
+    residual = Math.sqrt(Math.max(0, finalScalars[5]!) / finalScalars[6]!);
+    if (!debugScalars) debugScalars = Array.from(finalScalars);
+
     const x = await readF32(this.device, this.x, this.n);
-    return { x, iterations, residual, converged: residual < tolerance, debugScalars };
+    return {
+      x,
+      iterations,
+      residual,
+      converged: !cancelled && residual < tolerance,
+      cancelled,
+      debugScalars,
+    };
   }
 }

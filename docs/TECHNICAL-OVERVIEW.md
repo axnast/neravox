@@ -1,7 +1,7 @@
 # Neravox technical overview
 
-**Version:** `0.1.0`  
-**Status:** Milestone 6 / v1 shipped; app is live; M6 `G6.1`–`G6.4` pass; `G6.5` not tested  
+**Version:** `0.2.0`  
+**Status:** 0.2.0 — correctness release on the shipped v1; M6 `G6.1`–`G6.4` pass; `G6.5` not tested  
 **License:** PolyForm Noncommercial 1.0.0; commercial use requires a separate written licence
 
 Neravox is a browser-native 3D topology-optimization application. It finds the
@@ -37,6 +37,8 @@ subject to  K(x) u = f                          (equilibrium)
 - **Optimization:** density filter cone `r_min = 1.5h`, backward pass included;
   Heaviside projection `η = 0.5`, `β = 1 → 2 → 4 → 8 → 16 → 32`; optimality
   criteria update, move limit `0.2`, damping `1/2`, volume bisection to `1e-6`.
+  β advances on a fixed schedule (`iterationsPerBeta` design iterations per β),
+  not on a measured design change.
 - **Shipped defaults in the app / M6 pipeline:** 72 iterations; projection on;
   `iterationsPerBeta = 12`; `cgMaxIterations = 2000`; `volumeFraction = 0.3`;
   `E_min = 1e-6`; `p = 3`; `h = 1`.

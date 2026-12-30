@@ -215,6 +215,28 @@ describe("multigrid V-cycle (G4.1)", () => {
     for (let c = 0; c < 3; c++) expect(mg.levels[2]!.fixed[3 * coarseNode + c]).toBe(1);
   });
 
+  it("reuses the spectral estimate until the density actually moves", () => {
+    const p = cantilever3D(16, 16, 16);
+    const mg = new MultigridHierarchy(p.mesh, p.fixed, p.Emin, p.penal, p.h);
+    const n = p.mesh.nElem;
+    mg.setDensity(new Float64Array(n).fill(1));
+    const afterFirst = mg.spectralEstimates;
+    expect(afterFirst).toBe(mg.levels.length);
+
+    // A tiny change reuses the weights: no power iterations, same weights.
+    const level0 = mg.levels[0]!;
+    const weightsBefore = level0.weights.slice();
+    mg.setDensity(new Float64Array(n).fill(0.9995));
+    expect(mg.spectralEstimates).toBe(afterFirst);
+    expect(level0.weights).toEqual(weightsBefore);
+
+    // A real redistribution re-estimates.
+    const moved = new Float64Array(n);
+    for (let e = 0; e < n; e++) moved[e] = e % 2 === 0 ? 0.2 : 0.9;
+    mg.setDensity(moved);
+    expect(mg.spectralEstimates).toBeGreaterThan(afterFirst);
+  }, 60_000);
+
   it("spectral estimate is an upper bound on the true largest eigenvalue", () => {
     // Regression for the 64³ divergence: the Chebyshev interval must cover
     // λmax(D⁻¹A). Power iteration approaches it from below, so the 5% margin is

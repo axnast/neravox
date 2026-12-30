@@ -1,7 +1,12 @@
 name: Deploy
 
+# Deploy only after CI has passed on the same commit. A red build must never
+# reach Pages, and running the deploy workflow in parallel with CI let exactly
+# that happen (a failing `npm test` still shipped dist/).
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -16,9 +21,16 @@ concurrency:
 
 jobs:
   build:
+    # workflow_run fires on failure too; only publish a green CI commit. A
+    # manual dispatch has no `workflow_run` payload and is always allowed.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # workflow_run checks out the default branch by default; pin the
+          # exact commit CI passed on.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22

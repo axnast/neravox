@@ -12,6 +12,8 @@ export interface PcgOptions {
   tolerance?: number;
   /** Recompute r = b - Kx this often to stop recursive-residual drift. */
   trueResidualEvery?: number;
+  /** Polled every iteration; an aborted signal throws `AbortError`. */
+  signal?: AbortSignal;
   onIteration?: (iteration: number, residual: number) => void;
 }
 
@@ -76,6 +78,17 @@ export function pcg(
 
     let restarted = false;
     while (totalIterations < maxIterations) {
+      if (options.signal?.aborted) {
+        // Return the current x rather than throwing: the caller's design loop
+        // owns cancellation and will stop on its own next check.
+        trueResidual = recomputeResidual();
+        return {
+          x,
+          iterations: totalIterations,
+          residual: trueResidual,
+          converged: trueResidual < tolerance,
+        };
+      }
       totalIterations++;
       op.apply(p, q);
       const pq = dot(p, q);

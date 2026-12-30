@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BYTES_PER_ELEMENT_FIELD,
+  MAX_STORAGE_BINDINGS,
   LIMIT_KEYS,
   buildDeviceReport,
   deriveCapacity,
@@ -35,6 +36,45 @@ describe("deriveCapacity", () => {
     expect(capacity.approxMaxElements).toBe(0);
     expect(capacity.approxMaxGridSide).toBe(0);
     expect(capacity.millionElementFieldFits).toBe(false);
+    expect(capacity.limitedBy).toBe("unknown");
+  });
+
+  it("models the storage-buffer slot budget, not just bytes (D13)", () => {
+    // The first real probe: AMD RDNA-2, 2 GiB per binding, 8 storage buffers
+    // per shader stage, 4 bind groups. The busiest stage (`pcg/init`) binds six
+    // 12-byte fields: 8 slots * 2 GiB / (12 * 6) = 238.6M elements, above the
+    // 178.9M byte ceiling - so on this device the byte budget is what binds.
+    // The slot number is still reported, because on a device with fewer slots
+    // it is the smaller of the two.
+    const bytes = 2147483644;
+    const capacity = deriveCapacity({
+      maxStorageBufferBindingSize: bytes,
+      maxStorageBuffersPerShaderStage: 8,
+      maxBindGroups: 4,
+    });
+    const byBytes = Math.floor(bytes / BYTES_PER_ELEMENT_FIELD);
+    const bySlots = Math.floor((8 * bytes) / (BYTES_PER_ELEMENT_FIELD * MAX_STORAGE_BINDINGS));
+    expect(capacity.approxMaxElements).toBe(byBytes);
+    expect(capacity.storageBindingsPerStage).toBe(8);
+    expect(capacity.approxMaxElementsBySlots).toBe(bySlots);
+    expect(bySlots).toBeGreaterThan(byBytes);
+    expect(capacity.limitedBy).toBe("binding-size");
+
+    // Four slots is the point where the slot budget becomes the ceiling.
+    const narrow = deriveCapacity({
+      maxStorageBufferBindingSize: bytes,
+      maxStorageBuffersPerShaderStage: 4,
+    });
+    expect(narrow.approxMaxElementsBySlots).toBeLessThan(byBytes);
+    expect(narrow.limitedBy).toBe("binding-slots");
+  });
+
+  it("reports bytes as the binding limit when slots are generous", () => {
+    const capacity = deriveCapacity({
+      maxStorageBufferBindingSize: 100_000_000,
+      maxStorageBuffersPerShaderStage: 64,
+    });
+    expect(capacity.limitedBy).toBe("binding-size");
   });
 });
 

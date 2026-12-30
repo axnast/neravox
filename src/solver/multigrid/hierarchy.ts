@@ -53,6 +53,13 @@ interface Level {
   /** Coarse element -> fine children, for density restriction. */
   children?: Int32Array;
   childCount?: Int32Array;
+  /**
+   * The density field the Chebyshev weights were last estimated from. Between
+   * design iterations the spectrum moves very little, and re-running the
+   * 60-step power iteration per level per iteration is the dominant cost of
+   * the hierarchy. `undefined` forces an estimate on the next setDensity.
+   */
+  estimateDensity?: Float64Array;
 }
 
 function assertMultigridGrid(fine: Mesh3D): void {
@@ -73,8 +80,20 @@ function coarsen(g: Grid): Grid {
   };
 }
 
+/**
+ * Largest elementwise density change that still reuses the previous Chebyshev
+ * spectral estimate. A uniform rescaling of the density leaves `ρ(D⁻¹K)`
+ * almost unchanged (both the operator and its diagonal scale with the element
+ * stiffness), so only a real redistribution of material triggers a new power
+ * iteration. 1e-2 is an order of magnitude above the per-iteration change of a
+ * converged design and far below a fresh start.
+ */
+export const SPECTRAL_REUSE_TOLERANCE = 1e-2;
+
 export class MultigridHierarchy implements Preconditioner {
   readonly levels: Level[] = [];
+  /** Power iterations run so far, across all levels. */
+  spectralEstimates = 0;
   private readonly nDof: number;
   private readonly Emin: number;
   private readonly penal: number;
@@ -189,8 +208,35 @@ export class MultigridHierarchy implements Preconditioner {
       for (let i = 0; i < approx.length; i++) approx[i] = approx[i]! / factor;
       (level.op as GalerkinOperator).setApproxDiagonal(approx);
     }
-    for (const level of this.levels) {
+    for (let l = 0; l < this.levels.length; l++) {
+      const level = this.levels[l]!;
+      // Density on this level: the fine field at level 0, the restricted field
+      // at every coarser level (the same `current` that was just set above).
+      let density = rho;
+      for (let m = 0; m < l; m++) {
+        const parent = this.levels[m]!;
+        const next = new Float64Array(this.levels[m + 1]!.mesh.nElem);
+        for (let e = 0; e < next.length; e++) {
+          const count = parent.childCount![e]!;
+          let sum = 0;
+          for (let c = 0; c < count; c++) sum += density[parent.children![e * 8 + c]!]!;
+          next[e] = sum / count;
+        }
+        density = next;
+      }
       level.op.diagonal(level.diag);
+      // Reuse the Chebyshev weights unless the density at this level has moved
+      // more than the tolerance since they were estimated. The first call has
+      // no previous estimate and always computes one.
+      if (
+        level.estimateDensity &&
+        maxDensityChange(density, level.estimateDensity) <= SPECTRAL_REUSE_TOLERANCE
+      ) {
+        if (!level.transfer) level.denseK ??= (level.op as GalerkinOperator).dense();
+        continue;
+      }
+      level.estimateDensity = density.slice();
+      this.spectralEstimates++;
       const lambdaMax = spectralRadius(level.op, level.diag);
       level.omega = this.omegaScale / lambdaMax;
       level.weights = [];
@@ -297,6 +343,15 @@ export class MultigridHierarchy implements Preconditioner {
   get size(): number {
     return this.nDof;
   }
+}
+
+function maxDensityChange(a: Float64Array, b: Float64Array): number {
+  let worst = 0;
+  for (let i = 0; i < a.length; i++) {
+    const d = Math.abs(a[i]! - b[i]!);
+    if (d > worst) worst = d;
+  }
+  return worst;
 }
 
 /**
