@@ -9,9 +9,9 @@ Nothing here is typed by hand, and nothing is quoted from a machine we have not 
 Raw limit records. Anything shipped as a benchmark must be reproducible on
 hardware with these limits.
 
-| Captured (UTC) | Adapter | Fallback | Storage binding | 1M-element field | Max grid |
-| --- | --- | --- | --- | --- | --- |
-| 2026-12-01 08:56 | amd · rdna-2 | no | 2.00 GiB | fits | ≈ 563³ |
+| Captured (UTC) | Adapter | Fallback | Storage binding | 1M-element solve | Resident | Max grid |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 08:56 | amd · rdna-2 | no | 2.00 GiB | fits | *(pre-0.3.0 model)* | recompute with 0.3.0 |
 
 ### Solves
 

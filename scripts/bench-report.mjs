@@ -168,21 +168,42 @@ function render(records) {
   const solves = records.filter((r) => r.kind === "solve");
 
   const probeTable = table(
-    ["Captured (UTC)", "Adapter", "Fallback", "Storage binding", "1M-element field", "Max grid"],
+    [
+      "Captured (UTC)",
+      "Adapter",
+      "Fallback",
+      "Storage binding",
+      "1M-element solve",
+      "Resident",
+      "Max grid",
+    ],
     probes.map((r) => {
       const adapter =
         [r.adapter.vendor, r.adapter.architecture, r.adapter.device].filter(Boolean).join(" · ") ||
         r.adapter.description ||
         "unnamed";
       const binding = r.limits.maxStorageBufferBindingSize;
-      const fits = r.capacity?.millionElementFieldFits;
+      // The committed 2026-12-01 record predates the 0.3.0 capacity model and
+      // carries the old field name; it is evidence, not something to rewrite.
+      // Accept either, preferring the current one.
+      const fits = r.capacity?.millionElementSolveFits ?? r.capacity?.millionElementFieldFits;
+      // The committed 2026-12-01 record predates the 0.3.0 capacity model and
+      // carries only the old field names. Its grid figure was computed with
+      // the old 12-byte-field model; say so rather than printing it as if it
+      // were the current number.
+      const current = typeof r.capacity?.residentBytesPerElement === "number";
       return [
         shortDate(r.timestamp),
         adapter,
         r.isFallbackAdapter ? "**yes**" : "no",
         formatBytes(binding),
-        fits === undefined ? "—" : fits ? "fits" : "**does not fit**",
-        r.capacity?.approxMaxGridSide ? `≈ ${r.capacity.approxMaxGridSide}³` : "—",
+        fits === undefined ? "-" : fits ? "fits" : "**does not fit**",
+        current ? `${r.capacity.residentBytesPerElement} B/elem` : "*(pre-0.3.0 model)*",
+        current && r.capacity?.approxMaxGridSide
+          ? `≈ ${r.capacity.approxMaxGridSide}³`
+          : current
+            ? "-"
+            : "recompute with 0.3.0",
       ];
     }),
   );

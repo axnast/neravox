@@ -14,6 +14,7 @@ import {
   describeAdapter,
   describeProbeFailure,
   probeDevice,
+  type Capacity,
   type DeviceReport,
   type DeviceLimits,
 } from "./gpu/device";
@@ -161,14 +162,28 @@ function renderReport(report: DeviceReport, device: GPUDevice): void {
       ],
       ["Features", report.features.length ? report.features.join(", ") : "none"],
       ["Largest storage binding", formatBytes(report.limits.maxStorageBufferBindingSize ?? 0)],
-      ["Largest single buffer", formatBytes(report.limits.maxBufferSize ?? 0)],
+      ["Largest buffer", formatBytes(report.limits.maxBufferSize ?? 0)],
       [
-        "Design-space capacity",
-        report.capacity.limitedBy === "binding-slots"
-          ? `${formatGridSide(report.capacity.approxMaxGridSide)} by bytes; ${formatGridSide(
-              Math.floor(Math.cbrt(report.capacity.approxMaxElementsBySlots)),
-            )} after the ${report.capacity.storageBindingsPerStage}-slot budget`
+        "Design ceiling",
+        report.capacity.largestBufferBytesPerElement
+          ? `${report.capacity.largestBufferBytesPerElement} B per element → ${formatGridSide(
+              report.capacity.approxMaxGridSide,
+            )}`
           : formatGridSide(report.capacity.approxMaxGridSide),
+      ],
+      [
+        "Working set per element",
+        report.capacity.residentBytesPerElement
+          ? `${report.capacity.residentBytesPerElement} B (${report.capacity.storageBindingsPerStage || "?"} storage slots per stage)`
+          : "not modelled",
+      ],
+      [
+        "One million elements",
+        report.capacity.residentBytesPerElement
+          ? `needs ${formatBytes(report.capacity.millionElementSolveBytes)} resident${
+              report.capacity.millionElementSolveFits ? " — fits" : " — does not fit"
+            }`
+          : "not modelled",
       ],
       [
         "Workgroup",
@@ -178,11 +193,15 @@ function renderReport(report: DeviceReport, device: GPUDevice): void {
     el(
       "p",
       { class: "note" },
-      "Capacity is a ceiling: the largest cube whose nodal field fits in one storage binding. A CG step needs ",
-      el("em", { text: `${MAX_STORAGE_BINDINGS} fields` }),
-      " that size, and each shader stage can bind only ",
-      el("em", { text: `${report.capacity.storageBindingsPerStage || "a limited number of"}` }),
-      " storage buffers, so the practical limit is the smaller of the two numbers shown. Milestone 4 targets one million elements.",
+      "Two different ceilings. A single buffer holds at most ",
+      el("em", { text: formatBytes(report.limits.maxStorageBufferBindingSize ?? 0) }),
+      ", and the largest buffer a CG step allocates is the per-element gather scratch (",
+      el("em", { text: `${report.capacity.largestBufferBytesPerElement} B/element` }),
+      "), which gives the grid side above. But a solve keeps ",
+      el("em", { text: `${report.capacity.residentBytesPerElement} B/element` }),
+      " resident at once across all its fields, so the practical limit is memory, not one binding — ",
+      el("em", { text: `${MAX_STORAGE_BINDINGS} storage buffers` }),
+      " per shader stage still constrains kernel design. WebGPU exposes no VRAM figure, so the 1M-element verdict assumes a 1 GiB floor.",
     ),
     hello,
     el("div", { class: "actions" }, copy, save),
@@ -363,9 +382,9 @@ function shell(): HTMLElement {
 
 app.append(shell());
 
-function mountDesign(device: GPUDevice | null): DesignApp {
+function mountDesign(device: GPUDevice | null, capacity?: Capacity): DesignApp {
   const host = document.getElementById("design-host")!;
-  const design = createDesignApp(device);
+  const design = createDesignApp(device, capacity);
   host.replaceChildren(design.element);
   if (debug.__neravox) {
     debug.__neravox.app = design;
@@ -389,6 +408,6 @@ void (async () => {
     return;
   }
   debug.__neravox = { report: probe.report };
-  mountDesign(probe.device);
+  mountDesign(probe.device, probe.report.capacity);
   renderReport(probe.report, probe.device);
 })();

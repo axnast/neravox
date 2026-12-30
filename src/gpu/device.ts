@@ -42,7 +42,7 @@ export type DeviceLimits = Partial<Record<LimitKey, number>>;
 /** Bytes per element in a nodal field: 3 f32 components (ux, uy, uz). */
 export const BYTES_PER_ELEMENT_FIELD = 12;
 
-/** Elements assumed when quoting whether a 1M-element field fits. */
+/** Elements assumed when quoting whether a 1M-element solve fits. */
 export const MILLION_ELEMENTS = 1_000_000;
 
 export interface AdapterInfo {
@@ -59,28 +59,114 @@ export interface AdapterInfo {
  */
 export const MAX_STORAGE_BINDINGS = 6;
 
+/**
+ * The storage a real run actually allocates, in bytes per element.
+ *
+ * The 0.2.0 model divided the binding limit by one 12-byte nodal field and
+ * reported 178.9M elements on this machine. That number was wrong twice over:
+ * the largest single buffer is not a nodal field but the per-element gather
+ * scratch (24 f32 = 96 B), and a solve keeps ~380 B per element resident at
+ * once. Both numbers below are derived from the shipped kernels, not guessed -
+ * `tests/unit/device.test.ts` checks them against `GpuOperator` and `GpuPcg`
+ * so the model cannot drift away from the code again.
+ */
+export const BUFFER_BYTES_PER_ELEMENT = {
+  /** `edof`: 24 local DOF indices, u32. */
+  edof: 24 * 4,
+  /** `partial`: 24 gathered local forces, f32 (kapply/compute). */
+  partial: 24 * 4,
+  /** `incident`: per node, 8 slots of (element, local node), u32. */
+  incident: 16 * 4,
+  /** `factors`: the SIMP stiffness multiplier, f32. */
+  factors: 4,
+} as const;
+
+/**
+ * Nodal fields resident at once: `u`, `y`, `diag`, `fixedMask` in the operator,
+ * plus `b`, `x`, `r`, `z`, `p`, `q` in the solver. Ten 12-byte fields.
+ */
+export const RESIDENT_DOF_FIELDS = 10;
+
+/** Platform assumption for "will this fit in memory"; WebGPU reports no VRAM. */
+export const ASSUMED_MIN_VRAM_BYTES = 1024 ** 3;
+
 export interface Capacity {
   /** f32 values that fit in one storage-buffer binding. */
   float32PerBinding: number;
-  /** Approximate free DOFs one binding can hold. */
-  approxMaxDof: number;
+  /** Bytes of the largest single buffer per element (the binding-size driver). */
+  largestBufferBytesPerElement: number;
+  /** Bytes resident per element for one CG step (all buffers, not just one). */
+  residentBytesPerElement: number;
+  /**
+   * Elements whose largest single buffer fits in one binding. This is the hard
+   * per-buffer ceiling, not the practical one: a solve keeps `residentBytesPerElement`
+   * per element resident across all fields at once.
+   */
   approxMaxElements: number;
+  approxMaxDof: number;
   approxMaxGridSide: number;
-  millionElementFieldBytes: number;
-  millionElementFieldFits: boolean;
+  /** Bytes a 1M-element solve keeps resident. */
+  millionElementSolveBytes: number;
+  /** Whether that fits in one binding *and* in the assumed memory floor. */
+  millionElementSolveFits: boolean;
   /** Storage-buffer bindings one shader stage can see (0 when unreported). */
   storageBindingsPerStage: number;
   /**
-   * Elements supported by the slot budget if the fields are packed: every
-   * binding may hold up to `maxStorageBufferBindingSize`, and the busiest stage
-   * binds `MAX_STORAGE_BINDINGS` of them.
+   * Largest field a single binding can hold. Distinct from
+   * `approxMaxElements`: the working set is resident at the same time, so
+   * memory, not one binding, is what a real run runs into.
    */
   approxMaxElementsBySlots: number;
   /**
-   * Which limit sets the ceiling. D13 measured 8 storage buffers per stage and
-   * 4 bind groups on RDNA-2, so buffer *count* can bind before bytes do.
+   * Which limit sets the ceiling for one buffer. D13 measured 8 storage
+   * buffers per stage and 4 bind groups on RDNA-2, so buffer *count* can bind
+   * before bytes do on weaker devices.
    */
   limitedBy: "binding-size" | "binding-slots" | "unknown";
+}
+
+/** Bytes a solve keeps resident per element, once, from the constants above. */
+export function residentBytesPerElement(): number {
+  return (
+    BUFFER_BYTES_PER_ELEMENT.edof +
+    BUFFER_BYTES_PER_ELEMENT.partial +
+    BUFFER_BYTES_PER_ELEMENT.incident +
+    BUFFER_BYTES_PER_ELEMENT.factors +
+    RESIDENT_DOF_FIELDS * BYTES_PER_ELEMENT_FIELD
+  );
+}
+
+/** Bytes a design with `elements` voxels keeps resident for one CG step. */
+export function residentBytes(elements: number): number {
+  return elements * residentBytesPerElement();
+}
+
+/**
+ * Pure: does a grid fit this device? Separate from `deriveCapacity` on purpose -
+ * a grid can be under the per-buffer ceiling and still be a bad idea, and the
+ * UI should say which of the two it hit.
+ */
+export function gridFit(
+  elements: number,
+  capacity: Capacity,
+): { fits: boolean; reason: "ok" | "buffer" | "memory" | "unknown" } {
+  if (!capacity.residentBytesPerElement || !capacity.approxMaxElements) {
+    return { fits: false, reason: "unknown" };
+  }
+  if (elements > capacity.approxMaxElements) return { fits: false, reason: "buffer" };
+  if (residentBytes(elements) > ASSUMED_MIN_VRAM_BYTES) return { fits: false, reason: "memory" };
+  return { fits: true, reason: "ok" };
+}
+
+/** Bytes the single largest buffer needs per element. */
+export function largestBufferBytesPerElement(): number {
+  return Math.max(
+    BUFFER_BYTES_PER_ELEMENT.edof,
+    BUFFER_BYTES_PER_ELEMENT.partial,
+    BUFFER_BYTES_PER_ELEMENT.incident,
+    BUFFER_BYTES_PER_ELEMENT.factors + BYTES_PER_ELEMENT_FIELD,
+    BYTES_PER_ELEMENT_FIELD,
+  );
 }
 
 export interface DeviceReport {
@@ -111,27 +197,48 @@ interface ProbeSuccess {
 
 const EMPTY_ADAPTER: AdapterInfo = { vendor: "", architecture: "", device: "", description: "" };
 
-/** Pure: raw limits -> the capacity numbers quoted in the UI and the gate doc. */
+/**
+ * Pure: raw limits -> the capacity numbers quoted in the UI and the gate doc.
+ *
+ * `approxMaxElements` is the largest design whose *biggest single buffer* fits
+ * in one binding - that is the hard per-buffer limit, and the number the
+ * probe has always reported. It is not the practical limit: a run keeps ~380 B
+ * per element resident (see `residentBytesPerElement`), so the working set is
+ * what a real solve runs into. `millionElementSolveBytes` makes that visible.
+ */
 export function deriveCapacity(limits: DeviceLimits): Capacity {
   const bytes = limits.maxStorageBufferBindingSize ?? 0;
-  const approxMaxElements = Math.floor(bytes / BYTES_PER_ELEMENT_FIELD);
-  const million = MILLION_ELEMENTS * BYTES_PER_ELEMENT_FIELD;
+  const largestPerElement = largestBufferBytesPerElement();
+  const residentPerElement = residentBytesPerElement();
+  const approxMaxElements = bytes > 0 ? Math.floor(bytes / largestPerElement) : 0;
   const slots = limits.maxStorageBuffersPerShaderStage ?? 0;
-  const approxMaxElementsBySlots =
-    slots > 0 && bytes > 0
-      ? Math.floor((slots * bytes) / (BYTES_PER_ELEMENT_FIELD * MAX_STORAGE_BINDINGS))
+  // The slot budget caps how many buffers one stage can bind; it cannot raise
+  // the per-binding byte ceiling. A device with fewer slots than the busiest
+  // stage needs cannot run the shipped CG at all, which is reported as 0.
+  const slotsUsable = slots >= MAX_STORAGE_BINDINGS;
+  const approxMaxElementsBySlots = slotsUsable
+    ? approxMaxElements
+    : slots > 0 && bytes > 0
+      ? Math.floor((slots * bytes) / (largestPerElement * MAX_STORAGE_BINDINGS))
       : 0;
   let limitedBy: Capacity["limitedBy"] = "unknown";
   if (bytes > 0 && slots > 0) {
     limitedBy = approxMaxElementsBySlots < approxMaxElements ? "binding-slots" : "binding-size";
   }
+  const millionSolveBytes = MILLION_ELEMENTS * residentPerElement;
+  // A 1M-element solve needs every buffer to fit one binding AND the working
+  // set to fit the assumed memory floor (WebGPU exposes no VRAM figure).
+  const millionElementSolveFits =
+    millionSolveBytes <= bytes && millionSolveBytes <= ASSUMED_MIN_VRAM_BYTES;
   return {
     float32PerBinding: Math.floor(bytes / 4),
+    largestBufferBytesPerElement: largestPerElement,
+    residentBytesPerElement: residentPerElement,
     approxMaxDof: approxMaxElements * 3,
     approxMaxElements,
     approxMaxGridSide: Math.max(0, Math.floor(Math.cbrt(approxMaxElements))),
-    millionElementFieldBytes: million,
-    millionElementFieldFits: million <= bytes,
+    millionElementSolveBytes: millionSolveBytes,
+    millionElementSolveFits,
     storageBindingsPerStage: slots,
     approxMaxElementsBySlots,
     limitedBy,

@@ -7,6 +7,7 @@
  */
 
 import { el } from "./dom.ts";
+import { formatBytes } from "./format.ts";
 import { createViewer, type Viewer } from "./viewer.ts";
 import { cantilever3D } from "../fem/problems/cantilever.ts";
 import { hex8Ke } from "../core/hex8.ts";
@@ -17,6 +18,7 @@ import { meshStats, watertightProblems, type MeshStats } from "../export/meshSta
 import { toBinaryStl } from "../export/stl.ts";
 import { optimize3d } from "../fem/simp3d.ts";
 import { logEvent } from "../core/log.ts";
+import { gridFit, residentBytes, type Capacity } from "../gpu/device.ts";
 
 function isAbort(cause: unknown): boolean {
   return cause instanceof Error && cause.name === "AbortError";
@@ -57,12 +59,32 @@ const GRIDS = [
 const CPU_GRID = 1;
 const CPU_MAX_ITERATIONS = 36;
 
-export function createDesignApp(device: GPUDevice | null): DesignApp {
+export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): DesignApp {
   const viewer: Viewer = createViewer();
 
   const gridSelect = el("select", { class: "input" });
   for (const [index, grid] of GRIDS.entries()) {
-    gridSelect.append(el("option", { value: String(index), text: grid.label }));
+    const elements = grid.nx * grid.ny * grid.nz;
+    // Say what the grid costs, and refuse the ones this device cannot hold.
+    // The probe knows the real per-element working set now (see D13), so this
+    // is a measurement, not a guess from one 12-byte field.
+    const fit = capacity ? gridFit(elements, capacity) : { fits: true, reason: "ok" as const };
+    const suffix = capacity
+      ? ` · ${formatBytes(residentBytes(elements))}${
+          fit.fits
+            ? ""
+            : fit.reason === "buffer"
+              ? " — exceeds the buffer ceiling"
+              : " — may exceed device memory"
+        }`
+      : "";
+    gridSelect.append(
+      el("option", {
+        value: String(index),
+        text: `${grid.label}${suffix}`,
+        disabled: capacity !== undefined && !fit.fits,
+      }),
+    );
   }
 
   const iterationsInput = el("input", {
@@ -141,6 +163,20 @@ export function createDesignApp(device: GPUDevice | null): DesignApp {
       }
     }
     const grid = GRIDS[Number(gridSelect.value)]!;
+    if (device && capacity) {
+      const fit = gridFit(grid.nx * grid.ny * grid.nz, capacity);
+      if (!fit.fits) {
+        const message =
+          fit.reason === "buffer"
+            ? `${grid.label} exceeds this device's single-buffer ceiling (${capacity.approxMaxElements.toLocaleString("en-US")} elements).`
+            : fit.reason === "memory"
+              ? `${grid.label} needs ${formatBytes(residentBytes(grid.nx * grid.ny * grid.nz))} resident, above the modelled memory floor.`
+              : "This device did not report enough limits to size the grid.";
+        error.textContent = message;
+        error.hidden = false;
+        throw new Error(message);
+      }
+    }
     const iterations = Math.max(
       1,
       Math.min(device ? 200 : CPU_MAX_ITERATIONS, Number(iterationsInput.value) || 72),

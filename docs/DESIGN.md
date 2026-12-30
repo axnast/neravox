@@ -75,6 +75,21 @@ memory: pack scratch vectors into larger buffers rather than adding bindings, an
 keep total resident memory under the per-device binding size so a single allocation
 never has to be split.
 
+*Amended 2026-12-30 (0.3.0): the last clause was wrong and the code that
+implemented it was wronger.* The 0.2.0 capacity model divided `maxStorageBuffer-
+BindingSize` by a single 12-byte nodal field and reported **178.9M elements** on
+this device. The shipped kernels allocate 96 B per element for the gather scratch
+(`partial`) and 96 B for `edof`; a whole CG step keeps **380 B per element**
+resident (`residentBytesPerElement()`). So on RDNA-2 the largest *single* buffer
+fits at 22.4M elements, and memory - not slot count - is what a real run hits
+first at that size, even though 8 slots are plentiful for 6 fields. Slot count
+still binds the *kernel design* (pack, do not add bindings), exactly as written
+above; it just does not bind the *element budget* on this hardware. `Capacity` now
+reports `residentBytesPerElement`, `largestBufferBytesPerElement` and
+`millionElementSolveBytes` rather than a byte ceiling divided by 12, and
+`tests/unit/device.test.ts` fails if those constants drift from the buffers the
+GPU code allocates.
+
 ## Open questions
 
 - **Multigrid transfer for high contrast.** Current coarse operator is matrix-free
