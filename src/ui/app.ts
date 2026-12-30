@@ -19,6 +19,7 @@ import { toBinaryStl } from "../export/stl.ts";
 import { optimize3d } from "../fem/simp3d.ts";
 import { logEvent } from "../core/log.ts";
 import { gridFit, residentBytes, type Capacity } from "../gpu/device.ts";
+import { releaseReadbackPool } from "../gpu/buffers.ts";
 
 function isAbort(cause: unknown): boolean {
   return cause instanceof Error && cause.name === "AbortError";
@@ -337,9 +338,10 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         throw cause;
       }
       const message = cause instanceof Error ? cause.message : String(cause);
+      const lost = cause instanceof Error && cause.name === "DeviceLostError";
       error.textContent = message;
       error.hidden = false;
-      progress.textContent = "failed";
+      progress.textContent = lost ? "GPU lost" : "failed";
       progress.className = "pill pill--bad";
       logEvent("run:error", { path: device ? "gpu" : "cpu", message }, "error");
       throw cause;
@@ -348,6 +350,9 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
       controller = null;
       runButton.disabled = false;
       cancelButton.disabled = true;
+      // Readback buffers are pooled per byte size; drop them when the run ends
+      // so repeated runs at different grids don't accumulate one per size.
+      if (device) releaseReadbackPool(device);
     }
   }
 

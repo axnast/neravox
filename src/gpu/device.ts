@@ -184,6 +184,52 @@ export interface DeviceReport {
 
 export type ProbeErrorCode = "no-webgpu" | "no-adapter" | "device-failed";
 
+/**
+ * The GPU device was lost mid-run (driver reset, tab evicted, adapter removed).
+ * Carries the WebGPU reason so the UI can tell the user what happened instead
+ * of surfacing whatever opaque error the pending operation happened to throw.
+ */
+export class DeviceLostError extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(`GPU device lost: ${reason}. Re-run the optimization to try again.`);
+    this.name = "DeviceLostError";
+    this.reason = reason;
+  }
+}
+
+const lostDevices = new WeakMap<GPUDevice, GPUDeviceLostInfo>();
+
+/**
+ * Start observing `device.lost`. The promise resolves once, when the device
+ * goes away; from then on `deviceLostInfo(device)` returns the reason and
+ * `assertDeviceAlive(device)` throws `DeviceLostError`.
+ *
+ * Safe to call on a fake device without a `lost` property (the unit tests).
+ */
+export function watchDeviceLoss(
+  device: GPUDevice,
+  onLost?: (info: GPUDeviceLostInfo) => void,
+): void {
+  const lost = (device as { lost?: Promise<GPUDeviceLostInfo> }).lost;
+  if (!lost || typeof lost.then !== "function") return;
+  void lost.then((info) => {
+    lostDevices.set(device, info);
+    onLost?.(info);
+  });
+}
+
+/** The reason the device was lost, or undefined while it is alive. */
+export function deviceLostInfo(device: GPUDevice): GPUDeviceLostInfo | undefined {
+  return lostDevices.get(device);
+}
+
+/** Throw `DeviceLostError` if `device` has been lost. */
+export function assertDeviceAlive(device: GPUDevice): void {
+  const info = lostDevices.get(device);
+  if (info) throw new DeviceLostError(info.reason);
+}
+
 export interface ProbeFailure {
   code: ProbeErrorCode;
   message: string;
@@ -375,6 +421,10 @@ export async function probeDevice(
     limits: readLimits(device.limits),
     userAgent: navigator.userAgent,
   });
+
+  // Observe loss from the moment the device exists: a driver reset mid-run
+  // otherwise surfaces as an arbitrary rejected promise, not "GPU lost".
+  watchDeviceLoss(device);
 
   return { ok: true, report, adapter, device };
 }

@@ -60,7 +60,6 @@ export interface Simp3dResult {
   cgIterations: number;
   converged: boolean;
   ms: number;
-  operator: ElementScatterOperator;
 }
 
 /** uᵀ k_e u for every element, into `out`. */
@@ -272,6 +271,5 @@ export function optimize3d(problem: Problem3D, options: Simp3dOptions = {}): Sim
     cgIterations,
     converged,
     ms: Math.round(performance.now() - started),
-    operator,
   };
 }

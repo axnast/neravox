@@ -3,6 +3,13 @@ import { buildMesh } from "../../../src/core/mesh.ts";
 import { hex8Ke } from "../../../src/core/hex8.ts";
 import { GpuOperator } from "../../../src/gpu/operator.ts";
 import { GpuPcg } from "../../../src/gpu/cg.ts";
+import { releaseReadbackPool, readbackPoolSize } from "../../../src/gpu/buffers.ts";
+import {
+  DeviceLostError,
+  assertDeviceAlive,
+  deviceLostInfo,
+  watchDeviceLoss,
+} from "../../../src/gpu/device.ts";
 
 /** The usage-flag table `createStorage` reads; Node has no WebGPU globals. */
 beforeAll(() => {
@@ -32,6 +39,8 @@ interface FakeBuffer {
  */
 function fakeDevice() {
   const created: FakeBuffer[] = [];
+  const bindGroups: Array<{ entries: Array<{ binding: number; resource: { buffer: unknown } }> }> =
+    [];
   const device = {
     queue: { writeBuffer() {}, submit() {} },
     createBuffer(descriptor: { label?: string; size?: number }) {
@@ -57,7 +66,10 @@ function fakeDevice() {
     createComputePipeline() {
       return { getBindGroupLayout: () => ({}) };
     },
-    createBindGroup() {
+    createBindGroup(descriptor: {
+      entries: Array<{ binding: number; resource: { buffer: unknown } }>;
+    }) {
+      bindGroups.push(descriptor);
       return {};
     },
     createCommandEncoder() {
@@ -77,7 +89,7 @@ function fakeDevice() {
       };
     },
   } as unknown as GPUDevice;
-  return { created, device };
+  return { created, bindGroups, device };
 }
 
 function smallSetup() {
@@ -121,5 +133,78 @@ describe("GPU resource lifecycle", () => {
     // size: the 8-float scalars and the n-float solution). Nothing after that.
     expect(afterSecond).toBe(afterFirst);
     expect(afterFirst - afterConstruction).toBeLessThanOrEqual(2);
+  });
+
+  it("releases the readback pool and reports it empty afterwards", async () => {
+    const { device } = fakeDevice();
+    const { mesh, fixed, ke } = smallSetup();
+
+    const operator = new GpuOperator(device, mesh, ke, fixed, 1e-6, 3);
+    const pcg = new GpuPcg(device, operator, new Float32Array(mesh.nDof));
+    await pcg.solve({ maxIterations: 1, chunk: 1 });
+    expect(readbackPoolSize(device)).toBeGreaterThan(0);
+
+    const released = releaseReadbackPool(device);
+    expect(released).toBeGreaterThan(0);
+    expect(readbackPoolSize(device)).toBe(0);
+    // A second release is a no-op, not an error.
+    expect(releaseReadbackPool(device)).toBe(0);
+
+    pcg.destroy();
+    operator.destroy();
+  });
+
+  it("destroy is idempotent on both the operator and the solver", () => {
+    const { device, created } = fakeDevice();
+    const { mesh, fixed, ke } = smallSetup();
+    const operator = new GpuOperator(device, mesh, ke, fixed, 1e-6, 3);
+    const pcg = new GpuPcg(device, operator, new Float32Array(mesh.nDof));
+    pcg.destroy();
+    pcg.destroy();
+    operator.destroy();
+    operator.destroy();
+    expect(created.every((b) => b.destroyed)).toBe(true);
+  });
+
+  it("caches bind groups by buffer pair and reuses them across applies", () => {
+    const { device, bindGroups } = fakeDevice();
+    const { mesh, fixed, ke } = smallSetup();
+    const operator = new GpuOperator(device, mesh, ke, fixed, 1e-6, 3);
+    const afterConstruction = bindGroups.length;
+
+    const encoder = device.createCommandEncoder();
+    // Same (u, y) twice: no new bind group the second time.
+    operator.encodeApply(encoder, operator.uBuffer, operator.yBuffer);
+    const afterFirst = bindGroups.length;
+    operator.encodeApply(encoder, operator.uBuffer, operator.yBuffer);
+    expect(bindGroups.length).toBe(afterFirst);
+
+    // A new source buffer gets its own compute group, not the cached one.
+    operator.encodeApply(encoder, operator.yBuffer, operator.uBuffer);
+    expect(bindGroups.length).toBeGreaterThan(afterFirst);
+    expect(bindGroups.length).toBeGreaterThan(afterConstruction);
+    operator.destroy();
+  });
+
+  it("surfaces DeviceLostError once the device reports loss", async () => {
+    const { device } = fakeDevice();
+    const { mesh, fixed, ke } = smallSetup();
+    let resolveLost!: (info: { reason: string }) => void;
+    (device as unknown as { lost: Promise<{ reason: string }> }).lost = new Promise((resolve) => {
+      resolveLost = resolve;
+    });
+    watchDeviceLoss(device);
+    expect(deviceLostInfo(device)).toBeUndefined();
+    resolveLost({ reason: "destroyed" });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(deviceLostInfo(device)?.reason).toBe("destroyed");
+    expect(() => assertDeviceAlive(device)).toThrow(DeviceLostError);
+
+    const operator = new GpuOperator(device, mesh, ke, fixed, 1e-6, 3);
+    const pcg = new GpuPcg(device, operator, new Float32Array(mesh.nDof));
+    await expect(pcg.solve({ maxIterations: 1, chunk: 1 })).rejects.toThrow(/GPU device lost/);
+    pcg.destroy();
+    operator.destroy();
   });
 });

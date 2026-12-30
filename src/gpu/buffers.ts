@@ -53,6 +53,32 @@ const readbackPool = new WeakMap<
   Map<number, { buffer: GPUBuffer; queue: Promise<void> }>
 >();
 
+/**
+ * Destroy every pooled readback buffer for `device` and drop the pool.
+ *
+ * The pool is keyed by byte size, so a run at one grid leaves one buffer per
+ * distinct readback size behind for the life of the device. Call this when a
+ * run finishes (or the device is being released) so memory does not accumulate
+ * across runs of different grid sizes.
+ */
+export function releaseReadbackPool(device: GPUDevice): number {
+  const bySize = readbackPool.get(device);
+  if (!bySize) return 0;
+  let released = 0;
+  for (const entry of bySize.values()) {
+    entry.buffer.destroy();
+    released++;
+  }
+  bySize.clear();
+  readbackPool.delete(device);
+  return released;
+}
+
+/** Number of pooled readback buffers for `device` (test/diagnostic helper). */
+export function readbackPoolSize(device: GPUDevice): number {
+  return readbackPool.get(device)?.size ?? 0;
+}
+
 export async function readF32(
   device: GPUDevice,
   buffer: GPUBuffer,

@@ -1,6 +1,7 @@
 /** GPU PCG: all vector algebra and reductions stay on the device. */
 
 import { createStorage, createUniform, readF32 } from "./buffers.ts";
+import { assertDeviceAlive } from "./device.ts";
 import type { GpuOperator } from "./operator.ts";
 import { createPcgPipelines, type PcgPipelines } from "./pipelines/pcg.ts";
 
@@ -278,6 +279,9 @@ export class GpuPcg {
     let debugScalars: number[] | undefined;
     let cancelled = false;
     while (iterations < maxIterations) {
+      // A driver reset mid-run makes every later submit a no-op; fail with the
+      // real cause instead of reading back garbage residuals.
+      assertDeviceAlive(this.device);
       // The host can only interrupt between chunks: one chunk is a single
       // command buffer, and WebGPU has no way to stop one mid-flight.
       if (options.signal?.aborted) {
@@ -317,6 +321,7 @@ export class GpuPcg {
     this.encodeDot(check, this.r, this.r, 5);
     this.device.queue.submit([check.finish()]);
     const finalScalars = await readF32(this.device, this.scalars, 8);
+    assertDeviceAlive(this.device);
     residual = Math.sqrt(Math.max(0, finalScalars[5]!) / finalScalars[6]!);
     if (!debugScalars) debugScalars = Array.from(finalScalars);
 
