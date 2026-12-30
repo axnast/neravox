@@ -97,8 +97,17 @@ const chrome = spawn(
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${profile}`,
     "--enable-unsafe-webgpu",
-    "--enable-features=Vulkan",
-    "--disable-gpu-sandbox",
+    // `NERAVOX_SOFTWARE_GPU=1` asks for the SwiftShader/ANGLE software
+    // adapter, which is what CI has. It is slow and not a benchmark device,
+    // but it can prove the kernels compile and agree with the CPU.
+    ...(process.env.NERAVOX_SOFTWARE_GPU
+      ? [
+          "--use-angle=swiftshader",
+          "--use-gl=angle",
+          "--enable-unsafe-swiftshader",
+          "--disable-gpu-sandbox",
+        ]
+      : ["--enable-features=Vulkan", "--disable-gpu-sandbox"]),
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-extensions",
@@ -111,14 +120,18 @@ let exitCode = 0;
 try {
   await waitFor(`http://127.0.0.1:${vitePort}/gpu-test.html`, 60_000);
   await waitFor(`http://127.0.0.1:${debugPort}/json/version`, 20_000);
-  const url = `http://127.0.0.1:${vitePort}/gpu-test.html`;
+  const url = `http://127.0.0.1:${vitePort}/gpu-test.html${
+    process.env.NERAVOX_SOFTWARE_GPU ? "?software=1" : ""
+  }`;
   const target = await fetch(`http://127.0.0.1:${debugPort}/json/new?${encodeURIComponent(url)}`, {
     method: "PUT",
   }).then((r) => r.json());
   const cdp = await connect(target.webSocketDebuggerUrl);
 
   let raw = null;
-  const deadline = Date.now() + 180_000;
+  // A software adapter emulates everything on the CPU; the 20-iteration design
+  // parity gate alone takes minutes there.
+  const deadline = Date.now() + (process.env.NERAVOX_SOFTWARE_GPU ? 900_000 : 180_000);
   while (!raw && Date.now() < deadline) {
     const r = await cdp.send("Runtime.evaluate", {
       expression: "JSON.stringify(globalThis.__gpuResult ?? null)",

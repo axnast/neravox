@@ -15,6 +15,10 @@ interface GpuResult {
   error?: string;
   adapter?: string;
   fallback?: boolean;
+  /** True when running on the software adapter (`?software=1`). */
+  software?: boolean;
+  /** True when the 64³ matvec timing (G3.4) was skipped. */
+  timingSkipped?: boolean;
   matvec?: { relative: number; cpuMs: number; gpuMs: number; speedup: number; elements: number };
   solve?: {
     relative: number;
@@ -31,6 +35,15 @@ interface GpuResult {
     residual: number;
   } | null;
 }
+
+/**
+ * `?software=1` runs the parity gates only. G3.4 measures 64³ matvec wall time,
+ * which on a CPU-emulated adapter measures the emulator rather than the design;
+ * running it would also take longer than any sane CI timeout. The parity gates
+ * are the ones that mean something there: they prove the kernels compile and
+ * agree with the f64 reference on this driver stack.
+ */
+const SOFTWARE = new URLSearchParams(location.search).has("software");
 
 function random(n: number): Float64Array {
   let seed = 987654321;
@@ -81,29 +94,34 @@ async function run(): Promise<GpuResult> {
   const matvecRelative = relative(actual, expected);
 
   // --- G3.4: timing at 64^3, before the long PCG runs perturb the clocks ----
-  const big = cantilever3D(64, 64, 64);
-  const bigKe = hex8Ke();
-  const bigRho = new Float32Array(big.mesh.nElem).fill(0.3);
-  const bigU = new Float32Array(big.mesh.nDof).fill(0.1);
-  const bigCpu = new ElementScatterOperator(big.mesh, bigKe, big.fixed, big.Emin, big.penal);
-  bigCpu.setDensity(bigRho);
-  const sink = new Float64Array(big.mesh.nDof);
-  bigCpu.apply(Float64Array.from(bigU), sink);
-  let cpuMs = Infinity;
-  for (let i = 0; i < 3; i++) {
-    const t0 = performance.now();
+  let cpuMs = 0;
+  let gpuMs = 0;
+  const timingSkipped = SOFTWARE;
+  if (!SOFTWARE) {
+    const big = cantilever3D(64, 64, 64);
+    const bigKe = hex8Ke();
+    const bigRho = new Float32Array(big.mesh.nElem).fill(0.3);
+    const bigU = new Float32Array(big.mesh.nDof).fill(0.1);
+    const bigCpu = new ElementScatterOperator(big.mesh, bigKe, big.fixed, big.Emin, big.penal);
+    bigCpu.setDensity(bigRho);
+    const sink = new Float64Array(big.mesh.nDof);
     bigCpu.apply(Float64Array.from(bigU), sink);
-    cpuMs = Math.min(cpuMs, performance.now() - t0);
-  }
-  const bigGpu = new GpuOperator(device, big.mesh, bigKe, big.fixed, big.Emin, big.penal);
-  bigGpu.setDensity(bigRho);
-  await bigGpu.apply(bigU); // warm up pipelines
-  let gpuMs = Infinity;
-  for (let i = 0; i < 3; i++) {
-    await device.queue.onSubmittedWorkDone();
-    const t1 = performance.now();
-    await bigGpu.apply(bigU);
-    gpuMs = Math.min(gpuMs, performance.now() - t1);
+    cpuMs = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      bigCpu.apply(Float64Array.from(bigU), sink);
+      cpuMs = Math.min(cpuMs, performance.now() - t0);
+    }
+    const bigGpu = new GpuOperator(device, big.mesh, bigKe, big.fixed, big.Emin, big.penal);
+    bigGpu.setDensity(bigRho);
+    await bigGpu.apply(bigU); // warm up pipelines
+    gpuMs = Infinity;
+    for (let i = 0; i < 3; i++) {
+      await device.queue.onSubmittedWorkDone();
+      const t1 = performance.now();
+      await bigGpu.apply(bigU);
+      gpuMs = Math.min(gpuMs, performance.now() - t1);
+    }
   }
 
   // --- G3.2: device-side PCG vs the f64 CPU reference ------------------------
@@ -179,25 +197,43 @@ async function run(): Promise<GpuResult> {
     };
   }
 
+  // On the software adapter the registered f32 gates (G3.2 residual < 1e-5,
+  // G3.3 compliance relative < 1e-3) are not the thing being tested: f32 CG
+  // stalls and a different reduction order makes a 20-iteration trajectory
+  // drift by a few tenths of a percent (the chaos probe in tests/golden
+  // measures exactly this). What the software adapter *can* prove is that the
+  // shaders compile, the operator matches the f64 reference to f32 precision,
+  // the solution vector agrees, and the design lands on the same solid/void
+  // side. That is the software smoke gate.
+  const hardwareOk =
+    matvecRelative < 1e-5 &&
+    solveInfo.relative < 1e-4 &&
+    solveInfo.residual < 1e-5 &&
+    designInfo.relative < 1e-3 &&
+    designInfo.solidVoidAgree > 0.99;
+  const softwareOk =
+    matvecRelative < 1e-5 &&
+    solveInfo.relative < 1e-4 &&
+    designInfo.solidVoidAgree > 0.99 &&
+    designInfo.maxDelta < 0.05;
   return {
-    ok:
-      matvecRelative < 1e-5 &&
-      solveInfo.relative < 1e-4 &&
-      solveInfo.residual < 1e-5 &&
-      designInfo.relative < 1e-3 &&
-      designInfo.solidVoidAgree > 0.99,
+    ok: SOFTWARE ? softwareOk : hardwareOk,
     adapter,
     fallback: report.isFallbackAdapter,
+    software: SOFTWARE || report.isFallbackAdapter,
+    timingSkipped,
     solve: solveInfo,
     design: designInfo,
     second,
-    matvec: {
-      relative: matvecRelative,
-      cpuMs,
-      gpuMs,
-      speedup: cpuMs / gpuMs,
-      elements: big.mesh.nElem,
-    },
+    matvec: timingSkipped
+      ? undefined
+      : {
+          relative: matvecRelative,
+          cpuMs,
+          gpuMs,
+          speedup: cpuMs / gpuMs,
+          elements: 64 * 64 * 64,
+        },
   };
 }
 

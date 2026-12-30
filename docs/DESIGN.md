@@ -101,7 +101,13 @@ GPU code allocates.
   hierarchy (G4.5) is deferred 2026-12-06.
 - **Headless WebGPU in CI.** One day at milestone 3 to try Chrome + SwiftShader under
   Playwright. If it works, the parity tests gate every PR; if not, they run locally
-  and the device report goes into the record.
+  and the device report goes into the record. *(Resolved 2026-12-30: it works.
+  `NERAVOX_SOFTWARE_GPU=1 npm run gpu:test` drives Chrome's `--use-angle=swiftshader`
+  adapter and passes the parity gates on 2026-12-30 — G3.1 matvec relative
+  1.4e-7, G3.2 solution relative 1.4e-6, G3.3 compliance relative 0.0055 with
+  99.9% solid/void agreement. It is a smoke gate, not a benchmark: G3.4 timing
+  is skipped and the f32 stall-level thresholds are relaxed to what f32 CG can
+  hold on an emulator. CI runs it as its own `gpu-parity` job.)*
 - **Isosurface resolution during iteration.** Half-resolution previews every 5
   iterations versus a full surface only on demand. Decided by measured UI frame
   time at milestone 5. *(Resolved 2026-12-04: the surface is extracted once, when
