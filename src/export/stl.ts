@@ -9,6 +9,7 @@ const TRIANGLE_BYTES = 50;
 export function toBinaryStl(
   mesh: SurfaceMesh,
   header = "Neravox topology optimization",
+  scale = 1,
 ): Uint8Array {
   const bytes = new Uint8Array(HEADER_BYTES + 4 + TRIANGLE_BYTES * mesh.triangleCount);
   const view = new DataView(bytes.buffer);
@@ -21,15 +22,15 @@ export function toBinaryStl(
     const a = mesh.indices[3 * t]!;
     const b = mesh.indices[3 * t + 1]!;
     const c = mesh.indices[3 * t + 2]!;
-    const ax = mesh.positions[3 * a]!;
-    const ay = mesh.positions[3 * a + 1]!;
-    const az = mesh.positions[3 * a + 2]!;
-    const bx = mesh.positions[3 * b]!;
-    const by = mesh.positions[3 * b + 1]!;
-    const bz = mesh.positions[3 * b + 2]!;
-    const cx = mesh.positions[3 * c]!;
-    const cy = mesh.positions[3 * c + 1]!;
-    const cz = mesh.positions[3 * c + 2]!;
+    const ax = mesh.positions[3 * a]! * scale;
+    const ay = mesh.positions[3 * a + 1]! * scale;
+    const az = mesh.positions[3 * a + 2]! * scale;
+    const bx = mesh.positions[3 * b]! * scale;
+    const by = mesh.positions[3 * b + 1]! * scale;
+    const bz = mesh.positions[3 * b + 2]! * scale;
+    const cx = mesh.positions[3 * c]! * scale;
+    const cy = mesh.positions[3 * c + 1]! * scale;
+    const cz = mesh.positions[3 * c + 2]! * scale;
     const ux = bx - ax;
     const uy = by - ay;
     const uz = bz - az;

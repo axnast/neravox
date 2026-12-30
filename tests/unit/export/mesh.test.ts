@@ -68,4 +68,17 @@ describe("marching tetrahedra", () => {
     expect(after.volume).toBeCloseTo(before.volume, 2);
     expect(after.boundaryEdges).toBe(0);
   });
+
+  it("scales the exported geometry without changing its topology", () => {
+    const n = 16;
+    const mesh = extractSurface(sphereField(n, 5), { nx: n, ny: n, nz: n }, 1, 0, -10);
+    const unit = meshStats(parseBinaryStl(toBinaryStl(mesh)));
+    const scaled = parseBinaryStl(toBinaryStl(mesh, undefined, 25.4));
+    expect(scaled.triangleCount).toBe(mesh.triangleCount);
+    expect(watertightProblems(scaled)).toEqual([]);
+    const after = meshStats(scaled);
+    // Volume scales with the cube of the length scale.
+    expect(after.volume / unit.volume).toBeCloseTo(25.4 ** 3, 0);
+    expect(after.boundaryEdges).toBe(0);
+  });
 });

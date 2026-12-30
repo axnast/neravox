@@ -13,7 +13,7 @@ import { cantilever3D } from "../fem/problems/cantilever.ts";
 import { hex8Ke } from "../core/hex8.ts";
 import { GpuOperator } from "../gpu/operator.ts";
 import { optimizeGpu, type GpuSimpResult } from "../gpu/simp.ts";
-import { extractSurface } from "../export/marchingTets.ts";
+import { extractSurface, type SurfaceMesh } from "../export/marchingTets.ts";
 import { meshStats, watertightProblems, type MeshStats } from "../export/meshStats.ts";
 import { toBinaryStl } from "../export/stl.ts";
 import { optimize3d } from "../fem/simp3d.ts";
@@ -46,6 +46,8 @@ export interface DesignRun {
   mesh: MeshStats;
   meshProblems: string[];
   fieldVolume: number;
+  /** Surface mesh in voxel units, kept so a download can re-scale it. */
+  surface: SurfaceMesh;
   /** "gpu" when the device solves, "cpu" for the no-WebGPU fallback. */
   path: "gpu" | "cpu";
 }
@@ -105,6 +107,25 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     value: "0.3",
   });
   const projectInput = el("input", { type: "checkbox", checked: true });
+  // The optimizer is unitless (h = 1); the printer needs a unit. Default is a
+  // 1 mm voxel, which is what a desktop FDM printer resolves. The scale is
+  // applied at STL export and named in the file so a downloaded model is never
+  // ambiguous.
+  const unitSelect = el("select", { class: "input" });
+  for (const [value, label] of [
+    ["mm", "millimetres"],
+    ["cm", "centimetres"],
+    ["in", "inches"],
+  ] as const) {
+    unitSelect.append(el("option", { value, text: label }));
+  }
+  const sizeInput = el("input", {
+    class: "input",
+    type: "number",
+    min: "0.01",
+    step: "0.1",
+    value: "1",
+  });
 
   const runButton = el("button", {
     type: "button",
@@ -297,6 +318,7 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
         mesh: statsNow,
         meshProblems: problems,
         fieldVolume,
+        surface: extracted,
         path: device ? "gpu" : "cpu",
       };
       lastRun = runResult;
@@ -356,23 +378,40 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
     }
   }
 
+  /** Voxel size in millimetres: the optimizer's `h = 1` times the chosen unit. */
+  function voxelSizeMm(): { mm: number; unit: string; size: number } {
+    const unit = unitSelect.value || "mm";
+    const size = Math.max(0.01, Number(sizeInput.value) || 1);
+    const perUnit = unit === "in" ? 25.4 : unit === "cm" ? 10 : 1;
+    return { mm: size * perUnit, unit, size };
+  }
+
   function download(): Uint8Array | null {
     if (!stl || !lastRun) return null;
-    const blob = new Blob([stl as unknown as BlobPart], { type: "model/stl" });
+    const { mm, unit, size } = voxelSizeMm();
+    // Scale the geometry at export; the stored STL stays in voxel units so a
+    // second download with a different unit is a re-scale of the same mesh.
+    const bytes = mm === 1 ? stl : toBinaryStl(lastRun.surface, undefined, mm);
+    const blob = new Blob([bytes as unknown as BlobPart], { type: "model/stl" });
     const url = URL.createObjectURL(blob);
     const [nx, ny, nz] = lastRun.grid;
-    const anchor = el("a", { href: url, download: `neravox-cantilever-${nx}x${ny}x${nz}.stl` });
+    const anchor = el("a", {
+      href: url,
+      download: `neravox-cantilever-${nx}x${ny}x${nz}-${size}${unit}.stl`,
+    });
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     logEvent("stl:download", {
-      bytes: stl.byteLength,
+      bytes: bytes.byteLength,
       triangles: lastRun.mesh.triangleCount,
       grid: lastRun.grid,
       path: lastRun.path,
+      unit,
+      voxelMm: mm,
     });
-    return stl;
+    return bytes;
   }
 
   runButton.addEventListener("click", () => {
@@ -413,6 +452,12 @@ export function createDesignApp(device: GPUDevice | null, capacity?: Capacity): 
           { class: "check" },
           projectInput,
           el("span", { text: "Heaviside projection (β 1 → 32)" }),
+        ),
+        el(
+          "div",
+          { class: "field-row" },
+          el("label", { class: "field" }, el("span", { text: "Voxel size" }), sizeInput),
+          el("label", { class: "field" }, el("span", { text: "Unit" }), unitSelect),
         ),
         el("p", {
           class: "note",

@@ -8,6 +8,22 @@ short human history.
 
 ## [Unreleased]
 
+### Added
+
+- **STL export units (item 14).** The optimizer is unitless (`h = 1`); the
+  viewer now has a voxel-size field and a millimetre / centimetre / inch
+  selector. The scale is applied at STL export (`toBinaryStl` gained an
+  optional `scale`), the file name carries it (`…-1mm.stl`), and the download
+  log event records `unit` and `voxelMm`. The stored mesh stays in voxel units,
+  so re-downloading with a different unit re-scales the same geometry.
+  `tests/unit/export/mesh.test.ts` checks the volume scales with the cube of
+  the length scale and the topology is unchanged.
+- **Viewer accessibility (item 23).** The design canvas is focusable with
+  `role="img"` and an aria description; arrow keys orbit, `+`/`-` zoom, Home
+  resets; `:focus-visible` matches the input outline; `prefers-reduced-motion`
+  draws synchronously instead of coalescing through rAF; the hint text names
+  the keys.
+
 ## [0.2.0] — 2026-12-30
 
 Correctness debt: the app no longer leaks GPU resources per design iteration,
